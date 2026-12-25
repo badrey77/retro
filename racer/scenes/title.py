@@ -5,6 +5,7 @@ import math
 import pygame
 from pygame import Surface
 
+from ..gamepad import A, BACK, START
 from ..race import RaceConfig
 from ..render.art import HomeArt
 from ..render.ui import INK, draw_text
@@ -13,6 +14,8 @@ from .base import Scene
 
 class TitleScene(Scene):
     """The home screen."""
+
+    pad_keys = {A: pygame.K_RETURN, START: pygame.K_RETURN, BACK: pygame.K_ESCAPE}    # B would quit too easily
 
     def __init__(self, app, config: RaceConfig) -> None:
         super().__init__(app)
@@ -35,4 +38,4 @@ class TitleScene(Scene):
         target.blit(self._art, (0, 0))
         draw_text(target, self.app.display.tagline, (74, 392), 27, INK, bold=True)
         glow = 0.72 + 0.28 * math.cos(self._age * 3)    # a gentle pulse
-        draw_text(target, "Press Enter", (74, 640), 30, tuple(int(c * glow) for c in INK), bold=True)
+        draw_text(target, self.app.pads.hint("Press Enter", "Press {A}"), (74, 640), 30, tuple(int(c * glow) for c in INK), bold=True)

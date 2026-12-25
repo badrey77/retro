@@ -11,7 +11,8 @@ from ..render.icons import draw_icon, draw_money
 from ..render.portraits import draw_badge
 from ..render.sprites import CarSprite
 from ..render.ui import ACCENT, CARD, DARK, GAIN, INK, LOSS, MUTED, draw_road, draw_stat, draw_text
-from .base import MENU_CUES, Scene
+from ..gamepad import X
+from .base import MENU_BUTTONS, MENU_CUES, Scene
 
 
 class GarageScene(Scene):
@@ -44,6 +45,8 @@ class GarageScene(Scene):
     @property
     def _build(self) -> CarBuild:
         return self._garage.build_of(self._model)
+
+    pad_keys = {**MENU_BUTTONS, X: pygame.K_s}
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -101,7 +104,7 @@ class GarageScene(Scene):
         if not self._garage.can_sell(model):
             self._say("The Rookie is not for sale." if self._garage.owns(model) else f"You do not own the {model.label}.",
                       LOSS, Cue.REFUSED)
-        elif self._confirmed(pygame.K_s, f"Sell the {model.label} and its parts for {value}? Press S again to confirm."):
+        elif self._confirmed(pygame.K_s, f"Sell the {model.label} and its parts for {value}? {self._again("S", "{X}")}"):
             self._garage.sell_car(model, self._wallet)
             self._scroll()
             self._say(f"{model.label} sold for {value}. You can buy it back for the same price.", GAIN, Cue.SELL)
@@ -124,7 +127,10 @@ class GarageScene(Scene):
             self._confirming = None
             self._say(f"{label} costs {price}. You need {price - self._wallet.balance} more.", LOSS, Cue.REFUSED)
             return False
-        return self._confirmed(pygame.K_RETURN, f"Buy {label} for {price}? Press Enter again to confirm.")
+        return self._confirmed(pygame.K_RETURN, f"Buy {label} for {price}? {self._again("Enter", "{A}")}")
+
+    def _again(self, key: str, button: str) -> str:
+        return f"Press {self.app.pads.hint(key, button)} again to confirm."
 
     def _confirmed(self, key: int, question: str) -> bool:
         if self._confirming == key:
@@ -158,7 +164,9 @@ class GarageScene(Scene):
         thumb = Rect(track.x, track.y + track.h * self._top // len(rows), 8, track.h * self.ROWS // len(rows))
         pygame.draw.rect(target, MUTED, thumb, border_radius=4)
         self._draw_build(target, Rect(460, 166, 780, 470))
-        draw_text(target, "Up/Down to choose, Left/Right for cars or parts, Enter to buy or drive, S to sell, Esc to go back",
+        draw_text(target, self.app.pads.hint(
+            "Up/Down to choose, Left/Right for cars or parts, Enter to buy or drive, S to sell, Esc to go back",
+            "Left/Right for cars or parts, {A} to buy or drive, {X} to sell, {B} to go back"),
                   (56, 672), 20, MUTED)
 
     def _draw_model(self, target: Surface, model: CarModel, selected: bool, rect: Rect) -> None:

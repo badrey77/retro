@@ -12,13 +12,16 @@ from ..render.icons import draw_money
 from ..render.portraits import AVATARS, PhotoLoader, draw_portrait
 from ..render.sprites import CarSprite
 from ..render.ui import ACCENT, CARD, DARK, INK, LOSS, MUTED, draw_road, draw_text
-from .base import Scene
+from ..gamepad import LB, RB, X, Y
+from .base import MENU_BUTTONS, Scene
+from .spelling import KEYS, spell
 
 
 class ProfileSelectScene(Scene):
     """The first screen: every driver, with a closer look at the selected one."""
 
     RECORDS_SHOWN = 6
+    pad_keys = {**MENU_BUTTONS, Y: pygame.K_e, X: pygame.K_DELETE}
 
     def __init__(self, app, config: RaceConfig) -> None:
         super().__init__(app)
@@ -75,10 +78,11 @@ class ProfileSelectScene(Scene):
         if self._selected:
             self._draw_details(target, self._selected, Rect(480, 166, 760, 480))
         if self._deleting:
-            draw_text(target, f"Delete {self._selected.name} with all cars, money and records? "
-                              "Delete again to confirm, any other key to keep", (56, 672), 20, LOSS)
+            draw_text(target, f"Delete {self._selected.name} with all cars, money and records? " + self.app.pads.hint(
+                "Delete again to confirm, any other key to keep", "{X} again to confirm, any other button to keep"), (56, 672), 20, LOSS)
         else:
-            draw_text(target, "Up/Down to choose, Enter to continue, E to edit, Delete to remove, Esc to go back",
+            draw_text(target, self.app.pads.hint("Up/Down to choose, Enter to continue, E to edit, Delete to remove, Esc to go back",
+                                                 "{A} to continue, {Y} to edit, {X} to remove, {B} to go back"),
                       (56, 672), 20, MUTED)
 
     def _draw_entry(self, target: Surface, index: int, rect: Rect) -> None:
@@ -124,6 +128,7 @@ class ProfileEditScene(Scene):
     """Name, picture and color of a new or existing driver."""
 
     FIELDS = ("Name", "Picture", "Car color")
+    pad_keys = {**MENU_BUTTONS, LB: pygame.K_PAGEUP, RB: pygame.K_PAGEDOWN, X: pygame.K_INSERT, Y: pygame.K_BACKSPACE}
 
     def __init__(self, app, config: RaceConfig, profile: Profile | None) -> None:
         super().__init__(app)
@@ -161,7 +166,9 @@ class ProfileEditScene(Scene):
             self.app.audio.play(Cue.REFUSED)
 
     def _type(self, event: pygame.event.Event) -> None:
-        if event.key == pygame.K_BACKSPACE:
+        if event.key in KEYS:
+            self._name, self._field = spell(self._name, event.key, Profile.NAME_LENGTH, " "), 0
+        elif event.key == pygame.K_BACKSPACE:
             self._name, self._field = self._name[:-1], 0
         elif event.unicode and event.unicode.isprintable() and len(self._name) < Profile.NAME_LENGTH:
             self._name, self._field = self._name + event.unicode, 0
@@ -226,4 +233,6 @@ class ProfileEditScene(Scene):
         model = (self._profile or Profile("")).garage.selected.model
         car = CarSprite(self._paint.rgb, self._config.car, model).portrait
         target.blit(car, car.get_rect(center=road.center))
-        draw_text(target, "Up/Down to select, Left/Right to change, Enter to save, Esc to go back", (56, 672), 20, MUTED)
+        draw_text(target, self.app.pads.hint(
+            "Up/Down to select, Left/Right to change, Enter to save, Esc to go back",
+            "Name: {LB}/{RB} change letter, {X} add, {Y} erase.  {A} to save, {B} to go back"), (56, 672), 20, MUTED)

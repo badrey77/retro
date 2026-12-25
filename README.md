@@ -47,16 +47,23 @@ It keeps the drivers in a folder `Pit & Glory saves` beside it, so take that fol
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| Arrows / WASD | Drive (brake also reverses) |
-| Space | Handbrake |
-| R | Back to the last checkpoint |
-| Esc / P | Pause |
-| M | Mute everything (during a race) |
-| F9 / F10 | Music / sound effects on or off, remembered per driver |
-| G | Garage (from the mode screen) |
-| F11 | Fullscreen |
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Steer | Left/Right or A/D | Left stick or D-pad |
+| Accelerate | Up or W | RT |
+| Brake, then reverse | Down or S | LT |
+| Handbrake | Space | A or RB |
+| Back to the last checkpoint | R | Y |
+| Pause | Esc or P | Menu |
+| Confirm / go back in the menus | Enter / Esc | A / B |
+| Garage, from the mode screen | G | Y |
+| Write a name or track seed | Type | LB/RB change the letter, X adds, Y erases |
+| Mute everything, during a race | M | |
+| Music / sound effects, remembered per driver | F9 / F10 | |
+| Fullscreen | F11 | |
+
+Gamepads can be plugged in at any time, and the screens show the buttons of the device you used last. On a
+PlayStation pad, A, B, X and Y are Cross, Circle, Square and Triangle.
 
 ## Game modes
 
@@ -177,6 +184,7 @@ They appear at random on the road, blink and vanish after a while, and act as so
 | `racer/track` | Circuit shape, racing line, scenery | `TrackGenerator` (abstract), `HullTrackGenerator`, `TrackValidator`, `TrackFactory`, `Track`, `PitLane` |
 | `racer/entities` | Moving things and who drives them | `Entity` (abstract), `Car`, `Status` (abstract), `Part` (abstract), `CarCondition`, `Controller` (abstract), `KeyboardController`, `AIController` |
 | `racer/race` | Rules, no drawing | `RaceSession`, `LapTracker`, `CollisionSystem`, `InstantPowerUp` (abstract), `PickupField`, `CoinField`, `HazardField` |
+| `racer/gamepad.py` | Game controllers |
 | `racer/render` | Drawing, no rules. `art.py` paints the full-screen pictures | `WorldView`, `Camera`, `GroundRenderer`, `Hud` and its `HudWidget`s |
 | `racer/garage.py` | Cars, parts, stats, power-ups, paint | `CarModel`, `Upgrade`, `CarBuild`, `CarStats`, `PermanentPowerUp`, `Loadout`, `CarSetup` |
 | `racer/race/modes.py`, `rules.py` | What a mode offers and how it is won | `GameMode`, `RaceRules` (both abstract) and their subclasses |

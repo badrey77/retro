@@ -15,7 +15,9 @@ from ..render.sprites import CarSprite
 from ..render.ui import ACCENT, DARK, INK, MUTED, TrackMap, draw_road, draw_text
 from ..track import Track, TrackFactory
 from ..track.theme import THEMES
-from .base import Scene
+from ..gamepad import LB, RB, X, Y
+from .base import MENU_BUTTONS, Scene
+from .spelling import KEYS, spell
 
 T = TypeVar("T")
 
@@ -89,7 +91,9 @@ class SeedItem(MenuItem):
         self.value = self._random_seed()
 
     def type(self, event: pygame.event.Event) -> None:
-        if event.key == pygame.K_BACKSPACE:
+        if event.key in KEYS:
+            self.value = spell(self.value, event.key, self.MAX_LENGTH)
+        elif event.key == pygame.K_BACKSPACE:
             self.value = self.value[:-1]
         elif event.unicode.isalnum() and len(self.value) < self.MAX_LENGTH:
             self.value += event.unicode
@@ -119,6 +123,8 @@ class MenuScene(Scene):
         self._factory = TrackFactory(defaults.track, defaults.car)
         self._wait = 0.0
         self._build_preview(track)
+
+    pad_keys = {**MENU_BUTTONS, LB: pygame.K_PAGEUP, RB: pygame.K_PAGEDOWN, X: pygame.K_INSERT, Y: pygame.K_BACKSPACE}
 
     def _build_preview(self, track: Track | None = None) -> None:
         self._track = track or self._factory.create(self._seed.value, self._defaults.mode.has_pit_lane, self._landscape.value)
@@ -183,9 +189,12 @@ class MenuScene(Scene):
         draw_text(target, f"{self._defaults.mode.label} mode", (56, 112), 24, MUTED)
         for i, item in enumerate(self._items):
             self._draw_item(target, item, Rect(40, 172 + i * 62, 450, 54), i == self._selected)
-        onward = "Enter to choose power-ups" if self._defaults.mode.has_permanent_power_ups else "Enter to race"
-        for i, line in enumerate(("Up/Down select, Left/Right change", "On the seed: Left/Right for a random one, or type",
-                                  f"{onward}, Esc to go back")):
+        onward = "to choose power-ups" if self._defaults.mode.has_permanent_power_ups else "to race"
+        hint = self.app.pads.hint
+        for i, line in enumerate(("Up/Down select, Left/Right change",
+                                  hint("On the seed: Left/Right for a random one, or type",
+                                       "On the seed: {LB}/{RB} letter, {X} add, {Y} erase"),
+                                  hint(f"Enter {onward}, Esc to go back", f"{{A}} {onward}, {{B}} to go back"))):
             draw_text(target, line, (56, 560 + i * 30), 18, MUTED)
 
     def _draw_car(self, target: Surface, road: Rect) -> None:

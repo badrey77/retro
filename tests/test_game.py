@@ -24,6 +24,10 @@ from racer.garage import (CarBuild, CarModel, CarSetup, CarStats, Loadout, Paint
                           Upgrade)
 from racer.money import Money, Wallet
 from racer.music import Soundtrack
+from racer import gamepad
+from racer.app import Application
+from racer.scenes.spelling import spell
+from tests.virtual_pad import VirtualPad
 from racer.storage import PROJECT, SAVES, save_folder
 from racer.profiles import Garage, Profile, ProfileStore
 from racer.entities.condition import CarCondition, PartState
@@ -858,6 +862,101 @@ class NameAndArtTest(unittest.TestCase):
                          StartArt(theme, "7", (200, 40, 40), [(40, 40, 200)] * 7)]
         for picture in pictures:
             self.assertEqual(picture.paint().get_size(), (1280, 720))
+
+
+class GamepadTest(unittest.TestCase):
+    def setUp(self):
+        pygame.display.quit()    # each test opens a window of its own
+        self.app = Application(seed="7", profiles=ProfileStore())
+        self.app.profiles.add(Profile("Ana"))
+        self.pad = VirtualPad()
+        self.addCleanup(self.pad.unplug)
+        self.run_frames(2)
+
+    def run_frames(self, count):
+        for _ in range(count):
+            self.app.tick(1 / 60)
+
+    def press(self, *buttons):
+        for button in buttons:
+            for is_down in (True, False):
+                self.pad.button(button, is_down)
+                self.run_frames(2)
+
+    def assertScene(self, name):
+        self.assertEqual(type(self.app.scenes.current).__name__, name)
+
+    def start_race(self):
+        self.press(gamepad.A, gamepad.A, gamepad.A, gamepad.A, gamepad.START)
+        self.assertScene("IntroScene")
+        self.press(gamepad.A)
+        self.assertScene("RaceScene")
+        return self.app.scenes.current.session.player
+
+    def test_menus_race_and_pause(self):
+        self.press(gamepad.B)
+        self.assertScene("TitleScene")    # B must not quit
+        self.start_race()
+        self.press(gamepad.START)
+        self.assertScene("PauseScene")
+        self.press(gamepad.Y)
+        self.assertScene("PauseScene")    # Y rescues the car while driving, so it must not leave the race
+        self.press(gamepad.A)
+        self.assertScene("RaceScene")
+        self.press(gamepad.START, gamepad.BACK)
+        self.assertScene("MenuScene")
+
+    def test_analog_driving(self):
+        car = self.start_race()
+        self.run_frames(200)    # the countdown
+        steer = []
+        for value in (0.1, 0.5, 1, -1):
+            self.pad.axis(0, value)
+            self.run_frames(2)
+            steer.append(car.controls.steer)
+        self.assertEqual((steer[0], *steer[2:]), (0, 1, -1))
+        self.assertTrue(0.1 < steer[1] < 0.6)
+        self.assertEqual((car.controls.throttle, car.controls.brake), (0, 0))
+        self.pad.axis(5, 1)
+        self.run_frames(2)
+        self.assertEqual(car.controls.throttle, 1)
+
+    def test_unplugging_pauses_only_if_in_use(self):
+        self.start_race()
+        self.pad.unplug()
+        self.run_frames(2)
+        self.assertScene("PauseScene")
+        self.assertFalse(self.app.pads.in_use)
+
+    def test_held_direction_repeats_until_released(self):
+        self.press(gamepad.A, gamepad.A)
+        self.assertScene("ModeSelectScene")
+        moves = []
+        with mock.patch.object(self.app.scenes.current, "handle", side_effect=lambda e: moves.append(e.type)):
+            for value, frames in ((1, 40), (0, 40)):
+                self.pad.axis(1, value)
+                self.run_frames(frames)
+                moves[:] = [move for move in moves if move == pygame.KEYDOWN]
+                if value:
+                    count = len(moves)
+        self.assertTrue(3 <= count <= 5, count)
+        self.assertEqual(len(moves), count)
+
+    def test_hints_name_the_buttons(self):
+        pads = self.app.pads
+        self.assertEqual(pads.hint("Enter", "{A}"), "Enter")
+        self.press(gamepad.UP)
+        self.assertEqual(pads.hint("Enter", "{A}"), "A")
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode="", mod=0))
+        self.run_frames(1)
+        self.assertEqual(pads.hint("Enter", "{A}"), "Enter")
+
+    def test_spelling(self):
+        text = ""
+        for key in (pygame.K_INSERT, pygame.K_PAGEDOWN, pygame.K_INSERT, pygame.K_PAGEUP):
+            text = spell(text, key, 3, " ")
+        self.assertEqual(text, "B ")
+        self.assertEqual(spell(spell(text, pygame.K_INSERT, 3), pygame.K_INSERT, 3), "B A")
 
 
 class SaveFolderTest(unittest.TestCase):

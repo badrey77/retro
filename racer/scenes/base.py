@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from ..audio import Cue
+from ..gamepad import A, B, BACK, DOWN, LEFT, RIGHT, START, UP
 from ..music import Track as Music
 
 if TYPE_CHECKING:
@@ -18,10 +19,17 @@ MENU_CUES = {
 }
 
 
+MENU_BUTTONS = {
+    UP: pygame.K_UP, DOWN: pygame.K_DOWN, LEFT: pygame.K_LEFT, RIGHT: pygame.K_RIGHT,
+    A: pygame.K_RETURN, START: pygame.K_RETURN, B: pygame.K_ESCAPE, BACK: pygame.K_ESCAPE,
+}
+
+
 class Scene(ABC):
     is_overlay = False      # draw the scene underneath first
     music: Music | None = Music.MENU    # None: whatever the scene underneath plays
     cues: dict[int, Cue] = MENU_CUES    # sounds of the keys
+    pad_keys: dict[int, int] = MENU_BUTTONS    # the key that each gamepad button stands for
     freezes_below = True    # stop updating the scene underneath
 
     def __init__(self, app: "Application") -> None:

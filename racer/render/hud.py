@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 import pygame
 from pygame import Rect, Surface
@@ -12,6 +13,13 @@ from ..race.rules import format_time
 from .car_diagram import CarDiagram
 from .icons import draw_icon, draw_money
 from .ui import ACCENT, INK, MUTED, TrackMap, draw_panel, draw_text, fitting_size, text_width
+
+
+Hint = Callable[[str, str], str]    # picks the text for the keyboard or for the gamepad
+
+
+def keyboard_hint(keyboard: str, pad: str) -> str:
+    return keyboard
 
 
 class HudWidget(ABC):
@@ -177,8 +185,9 @@ class MessageWidget(HudWidget):
     SETTLING, PAUSE = 5.0, 8.0
     ROOM = 540    # between the panels on the left and on the right
 
-    def __init__(self, session: RaceSession) -> None:
+    def __init__(self, session: RaceSession, hint: Hint = keyboard_hint) -> None:
         super().__init__(session)
+        self._hint = hint
         self._text = ""
         self._time_left = 0.0
         self._size = 44
@@ -272,16 +281,16 @@ class MessageWidget(HudWidget):
         if tracker.wrong_way_time > 0.8:
             return "Wrong way"
         if tracker.missed_checkpoint:
-            return "Missed a checkpoint. Press R to go back"
+            return f"Missed a checkpoint. Press {self._hint('R', '{Y}')} to go back"
         return self.session.rules.warning(self.session)
 
 
 class Hud:
-    def __init__(self, session: RaceSession, screen: tuple[int, int]) -> None:
+    def __init__(self, session: RaceSession, screen: tuple[int, int], hint: Hint = keyboard_hint) -> None:
         self._widgets: list[HudWidget] = [
             RaceInfoWidget(session), WalletWidget(session), StandingsWidget(session), SpeedometerWidget(session),
             StatusWidget(session), ClockWidget(session), ConditionWidget(session),
-            MinimapWidget(session, screen), MessageWidget(session),
+            MinimapWidget(session, screen), MessageWidget(session, hint),
         ]
 
     def update(self, dt: float) -> None:

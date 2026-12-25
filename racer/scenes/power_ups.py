@@ -11,7 +11,8 @@ from ..render.icons import draw_icon
 from ..render.sprites import CarSprite
 from ..render.ui import ACCENT, DARK, GAIN, INK, LOSS, MUTED, draw_road, draw_stat, draw_text
 from ..track import Track
-from .base import Scene
+from ..gamepad import A
+from .base import MENU_BUTTONS, Scene
 
 
 class PowerUpScene(Scene):
@@ -33,6 +34,8 @@ class PowerUpScene(Scene):
     @property
     def _chosen_config(self) -> RaceConfig:
         return replace(self._config, player=replace(self._config.player, loadout=self._loadout))
+
+    pad_keys = {**MENU_BUTTONS, A: pygame.K_SPACE}
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -68,7 +71,8 @@ class PowerUpScene(Scene):
             row, column = divmod(i, self.COLUMNS)
             self._draw_card(target, i, power_up, Rect(40 + column * 198, 150 + row * 168, 186, 156))
         self._draw_result(target, Rect(840, 150, 400, 490))
-        draw_text(target, "Arrows to move, Space or 1-9 to take or drop, Enter to race, Esc to go back",
+        draw_text(target, self.app.pads.hint("Arrows to move, Space or 1-9 to take or drop, Enter to race, Esc to go back",
+                                             "{A} to take or drop, {START} to race, {B} to go back"),
                   (40, 672), 20, MUTED)
 
     def _draw_card(self, target: Surface, index: int, power_up: PermanentPowerUp, rect: Rect) -> None:
