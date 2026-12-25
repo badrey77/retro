@@ -29,6 +29,11 @@ class CarSprite:
         self._shadow_art = self._silhouette(self._art)
         self._cache: dict[int, tuple[Surface, Surface]] = {}
 
+    @property
+    def portrait(self) -> Surface:
+        """The full-resolution artwork, facing right."""
+        return self._art
+
     def _paint(self, color, spec: CarSpec) -> Surface:
         s = self.DETAIL
         length, width = int(spec.length * s), int(spec.width * s)

@@ -28,11 +28,19 @@ class GridSlot:
 
 
 class RacingLine:
-    """A shorter, straighter lap inside the road plus the fastest sensible speed at each point."""
+    """A shorter, straighter lap inside the road, and how fast a given car can drive it."""
 
-    def __init__(self, path: ClosedPath, usable_half_width: float, spec: CarSpec, grip: float) -> None:
+    def __init__(self, path: ClosedPath, usable_half_width: float, grip: float) -> None:
         self.points = self._relax(path, usable_half_width)
-        self.speeds = self._speed_profile(ClosedPath(self.points), spec, grip)
+        self._path = ClosedPath(self.points)
+        self._grip = grip
+        self._profiles: dict[CarSpec, list[float]] = {}
+
+    def speeds_for(self, spec: CarSpec) -> list[float]:
+        """Fastest sensible speed at each point; worked out once per kind of car."""
+        if spec not in self._profiles:
+            self._profiles[spec] = self._speed_profile(self._path, spec, self._grip)
+        return self._profiles[spec]
 
     @staticmethod
     def _relax(path: ClosedPath, limit: float) -> list[Vector2]:
@@ -67,7 +75,7 @@ class Track:
         self.theme = theme
         self.config = config
         self.half_width = config.road_width / 2
-        self.racing_line = RacingLine(path, self.half_width - spec.width * 1.6, spec, theme.road.grip)
+        self.racing_line = RacingLine(path, self.half_width - spec.width * 1.6, theme.road.grip)
         self.bounds = self._compute_bounds()
         self.trees: list[Tree] = []
         self.tree_grid: SpatialGrid[Tree] = SpatialGrid(200)

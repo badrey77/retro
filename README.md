@@ -20,6 +20,22 @@ same seed always gives the same track.
 | M | Mute (during a race) |
 | F11 | Fullscreen |
 
+## Game modes
+
+- **Arcade**: pick up to 3 power-ups before the start; they last the whole race. Rivals bring 3 each.
+- **Classic**: identical cars, no power-ups.
+
+| Power-up | +3 | -2 |
+| --- | --- | --- |
+| Lightning | Speed | Road steadiness |
+| Comet | Speed | Acceleration |
+| Flame | Acceleration | Speed |
+| Feather | Acceleration | Road steadiness |
+| Rock | Road steadiness | Acceleration |
+| Anchor | Road steadiness | Speed |
+
+Stats run from 1 to 10 and start at 5. Road steadiness is grip: faster corners and fewer slides.
+
 ## Structure
 
 | Package | Responsibility | Main classes |
@@ -28,12 +44,14 @@ same seed always gives the same track.
 | `racer/entities` | Moving things and who drives them | `Entity` (abstract), `Car`, `Controller` (abstract), `KeyboardController`, `AIController` |
 | `racer/race` | Rules, no drawing | `RaceSession`, `LapTracker`, `CollisionSystem` |
 | `racer/render` | Drawing, no rules | `WorldView`, `Camera`, `GroundRenderer`, `Hud` and its `HudWidget`s |
-| `racer/scenes` | Screens | `SceneStack`, `MenuScene`, `RaceScene`, `PauseScene`, `ResultsScene` |
+| `racer/garage.py` | Stats, power-ups, paint | `CarStats`, `PowerUp`, `Loadout`, `CarSetup` |
+| `racer/modes.py` | Rules that differ per mode | `GameMode` (abstract), `ArcadeMode`, `ClassicMode` |
+| `racer/scenes` | Screens | `SceneRouter`, `SceneStack`, `ModeSelectScene`, `MenuScene`, `PowerUpScene`, `RaceScene`, `PauseScene`, `ResultsScene` |
 
 `EventBus` (`racer/events.py`) connects them: collisions, laps and countdown ticks are published by
 the race and picked up by audio, camera, effects and HUD. Tuning values live in `racer/config.py`.
 
-To extend: subclass `TrackGenerator` for another track style, `Controller` for a gamepad or a
+To extend: subclass `GameMode` for another mode, subclass `TrackGenerator` for another track style, `Controller` for a gamepad or a
 smarter opponent, `HudWidget` for more HUD, or add a `Theme` to `racer/track/theme.py`.
 
 ## Test

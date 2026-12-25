@@ -7,6 +7,7 @@ from pygame import Rect, Surface
 
 from ..events import CountdownEvent, LapCompletedEvent
 from ..race import RacePhase, RaceSession
+from .icons import draw_icon
 from .ui import ACCENT, INK, MUTED, TrackMap, draw_panel, draw_text, format_time
 
 
@@ -44,7 +45,8 @@ class RaceInfoWidget(HudWidget):
 class StandingsWidget(HudWidget):
     def draw(self, target: Surface) -> None:
         standings = self.session.standings()
-        rect = Rect(target.get_width() - 206, 16, 190, 18 + 25 * len(standings))
+        width = 236 if self.session.config.mode.has_power_ups else 190
+        rect = Rect(target.get_width() - width - 16, 16, width, 18 + 25 * len(standings))
         draw_panel(target, rect)
         for i, standing in enumerate(standings):
             y = rect.y + 9 + i * 25
@@ -52,6 +54,8 @@ class StandingsWidget(HudWidget):
             draw_text(target, str(standing.position), (rect.x + 14, y), 18, color)
             pygame.draw.rect(target, standing.car.color, (rect.x + 38, y + 5, 14, 12), border_radius=3)
             draw_text(target, standing.car.name, (rect.x + 62, y), 18, color)
+            for slot, power_up in enumerate(standing.car.setup.loadout.power_ups):
+                draw_icon(target, power_up, Rect(rect.right - 74 + slot * 22, y + 1, 19, 19))
 
 
 class SpeedometerWidget(HudWidget):

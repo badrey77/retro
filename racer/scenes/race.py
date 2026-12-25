@@ -3,16 +3,14 @@ from __future__ import annotations
 import pygame
 from pygame import Rect, Surface
 
-from ..config import RaceConfig
 from ..entities import KeyboardController
 from ..events import CarFinishedEvent, EventBus
-from ..race import RaceSession
+from ..race import RaceConfig, RaceSession
 from ..render.hud import Hud
 from ..render.ui import INK, MUTED, draw_panel, draw_text, format_time
 from ..render.world import WorldView
 from ..track import Track
 from .base import Scene
-from .menu import MenuScene
 
 
 class RaceScene(Scene):
@@ -40,10 +38,10 @@ class RaceScene(Scene):
             self.app.scenes.push(ResultsScene(self.app, self))
 
     def restart(self) -> None:
-        self.app.scenes.reset(RaceScene(self.app, self.config, self.track))
+        self.app.router.start_race(self.config, self.track)
 
     def leave(self) -> None:
-        self.app.scenes.reset(MenuScene(self.app, self.config))
+        self.app.router.show_setup(self.config, track=self.track)
 
     def on_exit(self) -> None:
         self.app.audio.silence()

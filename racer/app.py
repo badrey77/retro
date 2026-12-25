@@ -4,7 +4,8 @@ import pygame
 
 from .audio import AudioSystem
 from .config import DisplayConfig
-from .scenes import MenuScene, SceneStack
+from .race import RaceConfig
+from .scenes import SceneRouter, SceneStack
 
 
 class Application:
@@ -21,7 +22,8 @@ class Application:
         self._running = False
         self.audio = AudioSystem.create()
         self.scenes = SceneStack()
-        self.scenes.push(MenuScene(self, seed=seed))
+        self.router = SceneRouter(self)
+        self.router.show_modes(RaceConfig(seed or ""))
 
     def quit(self) -> None:
         self._running = False

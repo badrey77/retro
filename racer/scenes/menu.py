@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from random import SystemRandom
 from typing import Generic, Sequence, TypeVar
 
 import pygame
 from pygame import Rect, Surface
 
-from ..config import Difficulty, RaceConfig
-from ..render.ui import ACCENT, INK, MUTED, TrackMap, draw_text
-from ..track import TrackFactory
+from ..config import Difficulty
+from ..garage import Paint
+from ..race import RaceConfig
+from ..render.sprites import CarSprite
+from ..render.ui import ACCENT, DARK, INK, MUTED, TrackMap, draw_text
+from ..track import Track, TrackFactory
 from .base import Scene
 
 T = TypeVar("T")
@@ -29,6 +33,9 @@ class MenuItem(ABC):
     def type(self, event: pygame.event.Event) -> None:
         """React to any other key."""
 
+    def draw_value(self, target: Surface, rect: Rect, ink) -> None:
+        draw_text(target, self.text, (rect.right - 16, rect.centery), 24, ink, "midright", True)
+
 
 class ChoiceItem(MenuItem, Generic[T]):
     def __init__(self, label: str, options: Sequence[T], selected: T) -> None:
@@ -46,6 +53,14 @@ class ChoiceItem(MenuItem, Generic[T]):
 
     def change(self, direction: int) -> None:
         self._index = (self._index + direction) % len(self._options)
+
+
+class PaintItem(ChoiceItem[Paint]):
+    def draw_value(self, target: Surface, rect: Rect, ink) -> None:
+        super().draw_value(target, rect, ink)
+        swatch = Rect(rect.right - 160, rect.centery - 11, 34, 22)
+        pygame.draw.rect(target, self.value.rgb, swatch, border_radius=5)
+        pygame.draw.rect(target, ink, swatch, 2, border_radius=5)
 
 
 class SeedItem(MenuItem):
@@ -74,53 +89,60 @@ class SeedItem(MenuItem):
 
 
 class MenuScene(Scene):
+    """Race setup: track, rivals and paint."""
+
     PREVIEW_DELAY = 0.15   # wait for typing to settle before generating
 
-    def __init__(self, app, config: RaceConfig | None = None, seed: str | None = None) -> None:
+    def __init__(self, app, defaults: RaceConfig, track: Track | None = None) -> None:
         super().__init__(app)
-        defaults = config or RaceConfig(seed="")
-        self._seed = SeedItem("Track seed", defaults.seed or seed)
+        self._seed = SeedItem("Track seed", defaults.seed)
         self._laps = ChoiceItem("Laps", (1, 2, 3, 5, 10), defaults.laps)
         self._opponents = ChoiceItem("Opponents", tuple(range(8)), defaults.opponents)
         self._difficulty = ChoiceItem("Difficulty", tuple(Difficulty), defaults.difficulty)
-        self._items: list[MenuItem] = [self._seed, self._laps, self._opponents, self._difficulty]
+        self._paint = PaintItem("Car color", tuple(Paint), defaults.player.paint)
+        self._items: list[MenuItem] = [self._seed, self._laps, self._opponents, self._difficulty,
+                                       self._paint]
+        self._portraits: dict[Paint, Surface] = {}
         self._selected = 0
         self._defaults = defaults
         self._factory = TrackFactory(defaults.track, defaults.car)
         self._wait = 0.0
-        self._build_preview()
+        self._build_preview(track)
 
-    def _build_preview(self) -> None:
-        self._track = self._factory.create(self._seed.value)
-        self._map = TrackMap(self._track, Rect(580, 90, 650, 520), 14)
+    def _build_preview(self, track: Track | None = None) -> None:
+        self._track = track or self._factory.create(self._seed.value)
+        self._map = TrackMap(self._track, Rect(580, 20, 650, 450), 12)
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
         item, seed_before = self._items[self._selected], self._seed.value
         if event.key == pygame.K_ESCAPE:
-            self.app.quit()
+            self.app.router.show_modes(self._config)
         elif event.key in (pygame.K_UP, pygame.K_DOWN):
             step = 1 if event.key == pygame.K_DOWN else -1
             self._selected = (self._selected + step) % len(self._items)
         elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
             item.change(1 if event.key == pygame.K_RIGHT else -1)
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            self._start()
+            self._continue()
         else:
             item.type(event)
         if self._seed.value != seed_before:
             self._wait = self.PREVIEW_DELAY
 
-    def _start(self) -> None:
-        from .race import RaceScene   # the two scenes lead to each other
+    @property
+    def _config(self) -> RaceConfig:
+        return replace(self._defaults, seed=self._seed.value, laps=self._laps.value,
+                       opponents=self._opponents.value, difficulty=self._difficulty.value,
+                       player=replace(self._defaults.player, paint=self._paint.value))
+
+    def _continue(self) -> None:
         if not self._seed.value:
             return
         if self._track.seed != self._seed.value:
             self._build_preview()
-        config = RaceConfig(self._seed.value, self._laps.value, self._opponents.value,
-                            self._difficulty.value, self._defaults.track, self._defaults.car)
-        self.app.scenes.reset(RaceScene(self.app, config, self._track))
+        self.app.router.leave_setup(self._config, self._track)
 
     def update(self, dt: float) -> None:
         if self._wait > 0:
@@ -130,25 +152,40 @@ class MenuScene(Scene):
 
     def draw(self, target: Surface) -> None:
         theme = self._track.theme
-        target.fill((22, 26, 32))
+        target.fill(DARK)
         pygame.draw.rect(target, theme.ground, (530, 0, 750, 720))
         for x in range(530, 1280, 150):
             pygame.draw.rect(target, theme.ground_alt, (x, 0, 75, 720))
         self._map.draw(target)
-        plate = Rect(580, 640, 650, 44)
-        pygame.draw.rect(target, (22, 26, 32), plate, border_radius=10)
-        draw_text(target, f"{theme.name}, {self._track.length / 10:.0f} m lap", plate.center, 22, INK, "center")
-        draw_text(target, self.app.display.title, (56, 84), 54, bold=True)
+        plate = Rect(780, 474, 250, 40)
+        pygame.draw.rect(target, DARK, plate, border_radius=10)
+        draw_text(target, f"{theme.name}, {self._track.length / 10:.0f} m lap", plate.center, 20, INK, "center")
+        self._draw_car(target, Rect(530, 536, 750, 160))
+        draw_text(target, self.app.display.title, (56, 44), 54, bold=True)
+        draw_text(target, f"{self._defaults.mode.label} mode", (56, 112), 24, MUTED)
         for i, item in enumerate(self._items):
-            self._draw_item(target, item, Rect(40, 200 + i * 66, 450, 56), i == self._selected)
+            self._draw_item(target, item, Rect(40, 178 + i * 66, 450, 56), i == self._selected)
+        onward = "Enter to pick power-ups" if self._defaults.mode.has_power_ups else "Enter to race"
         for i, line in enumerate(("Up/Down select, Left/Right change", "On the seed: Left/Right for a random one, or type",
-                                  "Enter to race, Esc to quit")):
-            draw_text(target, line, (56, 520 + i * 30), 18, MUTED)
+                                  f"{onward}, Esc to go back")):
+            draw_text(target, line, (56, 560 + i * 30), 18, MUTED)
+
+    def _draw_car(self, target: Surface, road: Rect) -> None:
+        """The player's car, on a strip of the selected track's asphalt."""
+        theme, paint = self._track.theme, self._paint.value
+        pygame.draw.rect(target, theme.shoulder, road.inflate(0, 20))
+        pygame.draw.rect(target, theme.asphalt, road)
+        for y in (road.y + 8, road.bottom - 12):
+            pygame.draw.rect(target, (228, 228, 222), (road.x, y, road.w, 4))
+        if paint not in self._portraits:
+            self._portraits[paint] = CarSprite(paint.rgb, self._defaults.car).portrait
+        portrait = self._portraits[paint]
+        target.blit(portrait, portrait.get_rect(center=road.center))
 
     @staticmethod
     def _draw_item(target: Surface, item: MenuItem, rect: Rect, selected: bool) -> None:
         if selected:
             pygame.draw.rect(target, ACCENT, rect, border_radius=10)
-        ink = (22, 26, 32) if selected else INK
+        ink = DARK if selected else INK
         draw_text(target, item.label, (rect.x + 16, rect.centery), 24, ink, "midleft")
-        draw_text(target, item.text, (rect.right - 16, rect.centery), 24, ink, "midright", True)
+        item.draw_value(target, rect, ink)

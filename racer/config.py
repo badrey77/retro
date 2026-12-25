@@ -1,7 +1,7 @@
 """Immutable tuning values. Distances are pixels, times are seconds, angles are radians."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 
@@ -55,13 +55,3 @@ class Difficulty(Enum):
         self.label = label
         self.min_skill = min_skill
         self.max_skill = max_skill
-
-
-@dataclass(frozen=True)
-class RaceConfig:
-    seed: str
-    laps: int = 3
-    opponents: int = 5
-    difficulty: Difficulty = Difficulty.NORMAL
-    track: TrackConfig = field(default_factory=TrackConfig)
-    car: CarSpec = field(default_factory=CarSpec)

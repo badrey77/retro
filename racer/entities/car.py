@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from pygame import Vector2
 
 from ..config import CarSpec
+from ..garage import CarSetup
 from ..track.geometry import clamp
 from ..track.track import GridSlot, Track
 from .entity import Entity
@@ -28,12 +29,12 @@ class Car(Entity):
 
     SKID_SLIP = 95.0
 
-    def __init__(self, name: str, color: tuple[int, int, int], spec: CarSpec, track: Track,
+    def __init__(self, name: str, setup: CarSetup, base_spec: CarSpec, track: Track,
                  slot: GridSlot, controller: "Controller") -> None:
         super().__init__(slot.position, slot.heading)
         self.name = name
-        self.color = color
-        self.spec = spec
+        self.setup = setup
+        self.spec = setup.stats.apply_to(base_spec)
         self.track = track
         self.controller = controller
         self.controls = CarControls()
@@ -41,6 +42,10 @@ class Car(Entity):
         self._steer = 0.0
         self.slip = 0.0
         self._locate()
+
+    @property
+    def color(self) -> tuple[int, int, int]:
+        return self.setup.paint.rgb
 
     @property
     def forward(self) -> Vector2:

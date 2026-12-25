@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from random import Random
 
-from ..config import RaceConfig
 from ..entities import AIController, Car, Controller
 from ..events import CarFinishedEvent, CountdownEvent, EventBus, LapCompletedEvent
+from ..garage import CarSetup, Paint
 from ..track import Track
 from .collisions import CollisionSystem
 from .progress import LapTracker
+from .settings import RaceConfig
 
 
 class RacePhase(Enum):
@@ -31,9 +32,10 @@ class RaceSession:
 
     COUNTDOWN = 3.0
     AI_RESCUE_AFTER = 7.0
-    DRIVERS = (("Vega", (236, 180, 40)), ("Okoro", (52, 128, 214)), ("Lindqvist", (240, 240, 240)),
-               ("Marchetti", (54, 168, 106)), ("Sato", (236, 116, 40)), ("Duarte", (150, 86, 196)),
-               ("Novak", (60, 66, 80)))
+    DRIVERS = (("Vega", Paint.YELLOW), ("Okoro", Paint.BLUE), ("Lindqvist", Paint.WHITE),
+               ("Marchetti", Paint.GREEN), ("Sato", Paint.ORANGE), ("Duarte", Paint.PURPLE),
+               ("Novak", Paint.GRAPHITE))
+    SPARE_PAINT = Paint.RED    # for the rival whose colour the player picked
 
     def __init__(self, config: RaceConfig, track: Track, player_controller: Controller, events: EventBus) -> None:
         self.config = config
@@ -58,11 +60,18 @@ class RaceSession:
         level = self.config.difficulty
         count = min(self.config.opponents, len(self.DRIVERS))
         skills = sorted((rng.uniform(level.min_skill, level.max_skill) for _ in range(count)), reverse=True)
-        cars = [Car(name, color, self.config.car, self.track, self.track.grid_slot(place), AIController(skill))
-                for place, ((name, color), skill) in enumerate(zip(self.DRIVERS, skills))]
-        cars.append(Car("You", (214, 40, 48), self.config.car, self.track,
+        cars = [Car(name, self._rival_setup(name, paint), self.config.car, self.track,
+                    self.track.grid_slot(place), AIController(skill))
+                for place, ((name, paint), skill) in enumerate(zip(self.DRIVERS, skills))]
+        player = self.config.player
+        player = replace(player, loadout=self.config.mode.player_loadout(player.loadout))
+        cars.append(Car("You", player, self.config.car, self.track,
                         self.track.grid_slot(count), player_controller))
         return cars
+
+    def _rival_setup(self, name: str, paint: Paint) -> CarSetup:
+        loadout = self.config.mode.rival_loadout(Random(f"{self.config.seed}/loadout/{name}"))
+        return CarSetup(self.SPARE_PAINT if paint is self.config.player.paint else paint, loadout)
 
     def step(self, dt: float) -> None:
         if self.phase is RacePhase.COUNTDOWN:

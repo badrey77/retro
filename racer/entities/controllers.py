@@ -54,8 +54,8 @@ class AIController(Controller):
         if self._is_reversing(car, dt):
             return CarControls(brake=1.0, steer=-clamp(error * 2, -1, 1))
         steer = clamp(error * 3.2, -1, 1)
-        line = car.track.racing_line
-        target = line.speeds[(car.sample.index + 2) % len(line.speeds)] * self.skill
+        speeds = car.track.racing_line.speeds_for(car.spec)
+        target = speeds[(car.sample.index + 2) % len(speeds)] * self.skill
         if abs(error) > 0.9:
             target = min(target, 170)
         speed = car.velocity.dot(car.forward)

@@ -1,3 +1,4 @@
 from .session import RacePhase, RaceSession, Standing
+from .settings import RaceConfig
 
-__all__ = ["RacePhase", "RaceSession", "Standing"]
+__all__ = ["RaceConfig", "RacePhase", "RaceSession", "Standing"]

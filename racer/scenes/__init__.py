@@ -1,4 +1,4 @@
 from .base import Scene, SceneStack
-from .menu import MenuScene
+from .router import SceneRouter
 
-__all__ = ["MenuScene", "Scene", "SceneStack"]
+__all__ = ["Scene", "SceneRouter", "SceneStack"]

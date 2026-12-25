@@ -10,7 +10,7 @@ from ..track import Track
 INK = (244, 244, 240)
 MUTED = (176, 182, 190)
 ACCENT = (255, 92, 72)
-PANEL = (22, 26, 32)
+DARK = PANEL = (22, 26, 32)
 
 
 @lru_cache(maxsize=None)
