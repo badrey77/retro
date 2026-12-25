@@ -10,7 +10,8 @@ class DisplayConfig:
     width: int = 1280
     height: int = 720
     max_fps: int = 120
-    title: str = "Seeded Circuit"
+    title: str = "Pit & Glory"
+    tagline: str = "Race hard. Pit smart. Get rich."
 
     @property
     def size(self) -> tuple[int, int]:
@@ -47,11 +48,12 @@ class CarSpec:
 
 
 class Difficulty(Enum):
-    EASY = ("Easy", 0.76, 0.86)
-    NORMAL = ("Normal", 0.86, 0.95)
-    HARD = ("Hard", 0.95, 1.02)
+    EASY = ("Easy", 0.76, 0.86, 0.7)
+    NORMAL = ("Normal", 0.86, 0.95, 1.0)
+    HARD = ("Hard", 0.95, 1.02, 1.5)
 
-    def __init__(self, label: str, min_skill: float, max_skill: float) -> None:
+    def __init__(self, label: str, min_skill: float, max_skill: float, prize_factor: float) -> None:
         self.label = label
         self.min_skill = min_skill
         self.max_skill = max_skill
+        self.prize_factor = prize_factor

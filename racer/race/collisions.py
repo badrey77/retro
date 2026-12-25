@@ -14,18 +14,22 @@ class CollisionSystem:
 
     RESTITUTION = 0.35
     REPORT_ABOVE = 40.0
+    TOUGH_MASS = 2.5         # an ordinary car weighs 1
+    TOUGH_KEEPS = 0.8        # share of its speed after hitting something solid
 
     def __init__(self, track: Track, events: EventBus) -> None:
         self._track = track
         self._events = events
 
     def resolve(self, cars: list[Car]) -> None:
-        for a, b in combinations(cars, 2):
+        solid = [car for car in cars if not car.is_intangible]
+        for a, b in combinations(solid, 2):
             if a.position.distance_squared_to(b.position) < a.spec.length ** 2 * 1.2:
                 self._car_to_car(a, b)
-        for car in cars:
+        for car in solid:
             for tree in self._track.tree_grid.near(car.position, 80):
                 self._car_to_tree(car, tree.position, tree.trunk_radius)
+        for car in cars:
             self._keep_inside(car)
 
     def _car_to_car(self, a: Car, b: Car) -> None:
@@ -36,13 +40,15 @@ class CollisionSystem:
         if contact is None:
             return
         normal, depth = contact
-        a.position -= normal * depth / 2
-        b.position += normal * depth / 2
+        mass_a, mass_b = (self.TOUGH_MASS if car.is_tough else 1.0 for car in (a, b))
+        share_a = mass_b / (mass_a + mass_b)    # the lighter car takes more of it
+        a.position -= normal * depth * share_a
+        b.position += normal * depth * (1 - share_a)
         closing = (a.velocity - b.velocity).dot(normal)
         if closing > 0:
-            impulse = normal * closing * (1 + self.RESTITUTION) / 2
-            a.velocity -= impulse
-            b.velocity += impulse
+            change = normal * closing * (1 + self.RESTITUTION)
+            a.velocity -= change * share_a
+            b.velocity += change * (1 - share_a)
             self._report((pa + pb) / 2, closing, a, b)
 
     def _car_to_tree(self, car: Car, centre: Vector2, radius: float) -> None:
@@ -66,7 +72,12 @@ class CollisionSystem:
     def _bounce(self, car: Car, normal: Vector2, point: Vector2) -> None:
         closing = car.velocity.dot(normal)
         if closing > 0:
+            speed = car.speed
             car.velocity -= normal * closing * (1 + self.RESTITUTION)
+            if car.is_tough:
+                along = car.velocity - normal * car.velocity.dot(normal)
+                if along.length() > 1:     # slide on along the obstacle
+                    car.velocity += along.normalize() * max(0.0, speed * self.TOUGH_KEEPS - car.speed)
             self._report(point, closing, car)
 
     @staticmethod

@@ -12,8 +12,9 @@ from ..config import Difficulty
 from ..garage import Paint
 from ..race import RaceConfig
 from ..render.sprites import CarSprite
-from ..render.ui import ACCENT, DARK, INK, MUTED, TrackMap, draw_text
+from ..render.ui import ACCENT, DARK, INK, MUTED, TrackMap, draw_road, draw_text
 from ..track import Track, TrackFactory
+from ..track.theme import THEMES
 from .base import Scene
 
 T = TypeVar("T")
@@ -63,6 +64,12 @@ class PaintItem(ChoiceItem[Paint]):
         pygame.draw.rect(target, ink, swatch, 2, border_radius=5)
 
 
+class LandscapeItem(ChoiceItem):
+    @property
+    def text(self) -> str:
+        return self.value.name if self.value else "By seed"
+
+
 class SeedItem(MenuItem):
     MAX_LENGTH = 12
 
@@ -96,27 +103,32 @@ class MenuScene(Scene):
     def __init__(self, app, defaults: RaceConfig, track: Track | None = None) -> None:
         super().__init__(app)
         self._seed = SeedItem("Track seed", defaults.seed)
-        self._laps = ChoiceItem("Laps", (1, 2, 3, 5, 10), defaults.laps)
-        self._opponents = ChoiceItem("Opponents", tuple(range(8)), defaults.opponents)
+        mode = defaults.mode
+        self._landscape = LandscapeItem("Landscape", (None, *THEMES), defaults.landscape)
+        self._laps = ChoiceItem("Laps", mode.lap_choices, defaults.laps)
+        self._opponents = ChoiceItem("Opponents", tuple(mode.opponents), mode.opponent_count(defaults.opponents))
         self._difficulty = ChoiceItem("Difficulty", tuple(Difficulty), defaults.difficulty)
         self._paint = PaintItem("Car color", tuple(Paint), defaults.player.paint)
-        self._items: list[MenuItem] = [self._seed, self._laps, self._opponents, self._difficulty,
-                                       self._paint]
+        offered = ((self._seed, True), (self._landscape, True), (self._laps, mode.uses_laps), (self._opponents, not mode.is_solo),
+                   (self._difficulty, mode.uses_difficulty), (self._paint, True))
+        self._items: list[MenuItem] = [item for item, is_used in offered if is_used]
         self._portraits: dict[Paint, Surface] = {}
         self._selected = 0
         self._defaults = defaults
+        self._model = mode.player_car(defaults.player.car).model
         self._factory = TrackFactory(defaults.track, defaults.car)
         self._wait = 0.0
         self._build_preview(track)
 
     def _build_preview(self, track: Track | None = None) -> None:
-        self._track = track or self._factory.create(self._seed.value)
+        self._track = track or self._factory.create(self._seed.value, self._defaults.mode.has_pit_lane, self._landscape.value)
+        self._shown = self._wanted
         self._map = TrackMap(self._track, Rect(580, 20, 650, 450), 12)
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
-        item, seed_before = self._items[self._selected], self._seed.value
+        item, before = self._items[self._selected], self._wanted
         if event.key == pygame.K_ESCAPE:
             self.app.router.show_modes(self._config)
         elif event.key in (pygame.K_UP, pygame.K_DOWN):
@@ -128,19 +140,25 @@ class MenuScene(Scene):
             self._continue()
         else:
             item.type(event)
-        if self._seed.value != seed_before:
+        if self._wanted != before:
             self._wait = self.PREVIEW_DELAY
 
     @property
+    def _wanted(self) -> tuple:
+        """What decides which circuit to build."""
+        return self._seed.value, self._landscape.value
+
+    @property
     def _config(self) -> RaceConfig:
-        return replace(self._defaults, seed=self._seed.value, laps=self._laps.value,
-                       opponents=self._opponents.value, difficulty=self._difficulty.value,
+        return replace(self._defaults, seed=self._seed.value, landscape=self._landscape.value, laps=self._laps.value,
+                       opponents=self._defaults.opponents if self._defaults.mode.is_solo else self._opponents.value,
+                       difficulty=self._difficulty.value,
                        player=replace(self._defaults.player, paint=self._paint.value))
 
     def _continue(self) -> None:
         if not self._seed.value:
             return
-        if self._track.seed != self._seed.value:
+        if self._shown != self._wanted:
             self._build_preview()
         self.app.router.leave_setup(self._config, self._track)
 
@@ -164,8 +182,8 @@ class MenuScene(Scene):
         draw_text(target, self.app.display.title, (56, 44), 54, bold=True)
         draw_text(target, f"{self._defaults.mode.label} mode", (56, 112), 24, MUTED)
         for i, item in enumerate(self._items):
-            self._draw_item(target, item, Rect(40, 178 + i * 66, 450, 56), i == self._selected)
-        onward = "Enter to pick power-ups" if self._defaults.mode.has_power_ups else "Enter to race"
+            self._draw_item(target, item, Rect(40, 172 + i * 62, 450, 54), i == self._selected)
+        onward = "Enter to choose power-ups" if self._defaults.mode.has_permanent_power_ups else "Enter to race"
         for i, line in enumerate(("Up/Down select, Left/Right change", "On the seed: Left/Right for a random one, or type",
                                   f"{onward}, Esc to go back")):
             draw_text(target, line, (56, 560 + i * 30), 18, MUTED)
@@ -174,11 +192,9 @@ class MenuScene(Scene):
         """The player's car, on a strip of the selected track's asphalt."""
         theme, paint = self._track.theme, self._paint.value
         pygame.draw.rect(target, theme.shoulder, road.inflate(0, 20))
-        pygame.draw.rect(target, theme.asphalt, road)
-        for y in (road.y + 8, road.bottom - 12):
-            pygame.draw.rect(target, (228, 228, 222), (road.x, y, road.w, 4))
+        draw_road(target, road, theme.asphalt)
         if paint not in self._portraits:
-            self._portraits[paint] = CarSprite(paint.rgb, self._defaults.car).portrait
+            self._portraits[paint] = CarSprite(paint.rgb, self._defaults.car, self._model).portrait
         portrait = self._portraits[paint]
         target.blit(portrait, portrait.get_rect(center=road.center))
 

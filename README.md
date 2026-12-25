@@ -1,7 +1,25 @@
-# Seeded Circuit
+# Pit & Glory
 
-A top-down 2D racing game in Python and pygame. Every circuit is generated from a seed, and the
-same seed always gives the same track.
+*Race hard. Pit smart. Get rich.*
+
+![Home screen](art/home.png)
+
+Pit & Glory is a top-down arcade racing game where every circuit is new and every coin counts. Type any word or
+number and the game builds a track from it, in one of eight landscapes, from sunny beaches to the slopes of a
+volcano. The same word always gives the same track, so you can challenge a friend to beat your time.
+
+Start with a humble Rookie and 2 gold. Win races, scoop up coins and spend them in the garage: 15 cars, five of them
+with talents of their own, and parts to tune each one. Choose your permanent power-ups before the start, then fight
+for nitro, shields, lightning and oil slicks on the road. In Endurance, tyres expire, engines overheat and crashes
+leave their mark, so knowing when to turn into the repair shop matters as much as your driving.
+
+- 6 modes: Arcade, Classic, Endurance, Elimination, Time trial and Checkpoint rush
+- 8 landscapes with endless circuits
+- 15 cars, 3 tuning parts for each, 12 permanent power-ups and 10 pickups
+- Driver profiles with picture, garage, money and records
+- Everything is made by code: tracks, artwork, sound effects and music
+
+Made with Python and pygame.
 
 ## Run
 
@@ -17,13 +35,85 @@ same seed always gives the same track.
 | Space | Handbrake |
 | R | Back to the last checkpoint |
 | Esc / P | Pause |
-| M | Mute (during a race) |
+| M | Mute everything (during a race) |
+| F9 / F10 | Music / sound effects on or off, remembered per driver |
+| G | Garage (from the mode screen) |
 | F11 | Fullscreen |
 
 ## Game modes
 
-- **Arcade**: pick up to 3 power-ups before the start; they last the whole race. Rivals bring 3 each.
+- **Arcade**: choose up to 3 permanent power-ups, then grab instant ones on the track. Rivals use both too.
 - **Classic**: identical cars, no power-ups.
+- **Endurance**: 8 laps or more in a car that wears out, with a repair shop beside the track (see below).
+- **Elimination**: every 15 seconds (25 for the first round) the last car is out. Instant power-ups only.
+- **Time trial**: alone against the ghost of your best lap on that seed.
+- **Checkpoint rush**: each checkpoint adds time to the clock, a little less every time. Dashes appear on the road.
+
+Classic is the only mode that ignores your garage. Elsewhere rivals drive cars close to the class of yours.
+
+### Drivers
+
+Up to 6 profiles, each with a name, picture, car color, cars, money, records and sound settings. Pick one
+of the drawn pictures, or drag an image file onto the window while editing a driver. Everything is kept in
+the `profiles` folder next to `main.py`, one file per driver. The first driver takes over an old `records.json`.
+
+### Money
+
+Ten silver make one gold. A new driver starts with 2 gold.
+
+- **Earn** prizes for distance, rivals beaten, wins and new records (more on Hard, less on Easy), and coins
+  on the road in every mode but Time trial. Only you can take the coins, and they are yours at once.
+- **Spend** it in the garage on 14 more cars (8 to 90 gold) and on 3 parts per car, with 3 levels each (4, 7.5 and
+  14 gold): race engine, turbo and sport tyres. Each level adds one point to a stat.
+- **Sell** any car but the Rookie with S in the garage, for half of what the car and its parts cost. It moves to
+  the Sold section at the bottom of the list, where you can buy it back for the same price with all its parts.
+- **Repairs** in Endurance are charged while the work is done, 5 to 12 silver for a completely broken part.
+  When the money runs out, the work stops and the car drives on.
+
+### Endurance
+
+The diagram shows each part in green (good), orange (worn) or red (damaged).
+
+| Part | Wears through | When damaged |
+| --- | --- | --- |
+| Engine | Overheating: long full throttle at high speed | Less speed and acceleration |
+| Tyres | Distance and sliding, twice as fast past their service life | Much less grip |
+| Brakes | Braking, above all at high speed | Longer braking |
+| Suspension | Driving off the road, crashes | Slower steering, less grip |
+| Bodywork | Crashes | Less speed, worse engine cooling |
+
+Follow the blue lane with the arrows to the repair shop. Once you are in the lane, an autopilot drives
+to the box of your own color, waits for the repair and gives you back the wheel on the main track. The worse
+the car's state, the longer the repair takes. The lane has a speed limit.
+
+### Special cars
+
+Marked with a star in the garage. Rivals never have one.
+
+| Car | Gold | Talent |
+| --- | --- | --- |
+| Titan | 40 | Shoves other cars aside, and crashes hardly slow it down |
+| Midas | 45 | Every coin and money bag counts double |
+| Nomad | 55 | Hardly slows down off the road, and wears out half as fast |
+| Spectre | 75 | Drives through everything for 5 seconds at the start of each lap |
+| Bolt | 90 | Free nitro at the start of each lap |
+
+### Landscapes
+
+Pick one on the setup screen, or leave it to the seed (Meadow, Desert or Winter). The same seed gives a
+different circuit in each of the landscapes below, with records of its own.
+
+| Landscape | Character |
+| --- | --- |
+| Mountain | Narrow and twisty, between firs and rocks |
+| Forest | Winding, with trees close together |
+| Beach | Wide and fast, with sand that slows you down |
+| City | Straights and tight corners between buildings |
+| Volcano | Twisty, with slippery ash beside the road |
+
+### Permanent power-ups
+
+Chosen before the start, active all race. Up to 3 of these 12.
 
 | Power-up | +3 | -2 |
 | --- | --- | --- |
@@ -34,25 +124,55 @@ same seed always gives the same track.
 | Rock | Road steadiness | Acceleration |
 | Anchor | Road steadiness | Speed |
 
+| Power-up | Effect |
+| --- | --- |
+| Rocket | +4 speed, -1 acceleration, -2 road steadiness |
+| Bull | +4 acceleration, -1 speed, -2 road steadiness |
+| Spider | +4 road steadiness, -2 speed, -1 acceleration |
+| Magnet | Coins fly to you |
+| Clover | Boosts last half as long again |
+| Armor | Crashes hardly slow you down |
+
 Stats run from 1 to 10 and start at 5. Road steadiness is grip: faster corners and fewer slides.
+
+### Instant power-ups
+
+They appear at random on the road, blink and vanish after a while, and act as soon as a car touches them.
+
+| Power-up | Effect |
+| --- | --- |
+| Dash | 2 s burst beyond the car's normal top speed, driven by an autopilot that takes the corners perfectly |
+| Shield | Blocks the next time stop or shockwave, for up to 9 s |
+| Ghost | Pass through cars and trees for 5 s |
+| Time stop | Freezes every other car for 1.5 s (rare) |
+| Shockwave | Pushes away and slows nearby cars |
+| Nitro | 2.6 s of extra thrust and top speed, with you at the wheel |
+| Zap | Slows the next car ahead and cuts its engine for a moment |
+| Oil slick | Dropped behind you; the first car to touch it loses its grip |
+| Money bag | 5 silver, if you are the one to take it |
+| Repair kit | Endurance only: mends the two worst parts a little |
 
 ## Structure
 
 | Package | Responsibility | Main classes |
 | --- | --- | --- |
-| `racer/track` | Circuit shape, racing line, scenery | `TrackGenerator` (abstract), `HullTrackGenerator`, `TrackValidator`, `TrackFactory`, `Track` |
-| `racer/entities` | Moving things and who drives them | `Entity` (abstract), `Car`, `Controller` (abstract), `KeyboardController`, `AIController` |
-| `racer/race` | Rules, no drawing | `RaceSession`, `LapTracker`, `CollisionSystem` |
-| `racer/render` | Drawing, no rules | `WorldView`, `Camera`, `GroundRenderer`, `Hud` and its `HudWidget`s |
-| `racer/garage.py` | Stats, power-ups, paint | `CarStats`, `PowerUp`, `Loadout`, `CarSetup` |
-| `racer/modes.py` | Rules that differ per mode | `GameMode` (abstract), `ArcadeMode`, `ClassicMode` |
-| `racer/scenes` | Screens | `SceneRouter`, `SceneStack`, `ModeSelectScene`, `MenuScene`, `PowerUpScene`, `RaceScene`, `PauseScene`, `ResultsScene` |
+| `racer/track` | Circuit shape, racing line, scenery | `TrackGenerator` (abstract), `HullTrackGenerator`, `TrackValidator`, `TrackFactory`, `Track`, `PitLane` |
+| `racer/entities` | Moving things and who drives them | `Entity` (abstract), `Car`, `Status` (abstract), `Part` (abstract), `CarCondition`, `Controller` (abstract), `KeyboardController`, `AIController` |
+| `racer/race` | Rules, no drawing | `RaceSession`, `LapTracker`, `CollisionSystem`, `InstantPowerUp` (abstract), `PickupField`, `CoinField`, `HazardField` |
+| `racer/render` | Drawing, no rules. `art.py` paints the full-screen pictures | `WorldView`, `Camera`, `GroundRenderer`, `Hud` and its `HudWidget`s |
+| `racer/garage.py` | Cars, parts, stats, power-ups, paint | `CarModel`, `Upgrade`, `CarBuild`, `CarStats`, `PermanentPowerUp`, `Loadout`, `CarSetup` |
+| `racer/race/modes.py`, `rules.py` | What a mode offers and how it is won | `GameMode`, `RaceRules` (both abstract) and their subclasses |
+| `racer/money.py` | Silver, gold and repair bills | `Money`, `Wallet`, `RepairBill` |
+| `racer/profiles.py`, `records.py` | Drivers and what is saved about them | `Profile`, `Garage`, `ProfileStore`, `RecordBook` |
+| `racer/audio.py`, `music.py`, `synth.py` | Sound, all of it computed at start-up | `AudioSystem` (abstract), `Song` (abstract), `Soundtrack`, `Synth` |
+| `racer/scenes` | Screens | `SceneRouter`, `SceneStack`, `TitleScene`, `IntroScene`, `ProfileSelectScene`, `ProfileEditScene`, `ModeSelectScene`, `GarageScene`, `MenuScene`, `PowerUpScene`, `RaceScene`, `PauseScene`, `ResultsScene` |
 
 `EventBus` (`racer/events.py`) connects them: collisions, laps and countdown ticks are published by
 the race and picked up by audio, camera, effects and HUD. Tuning values live in `racer/config.py`.
 
-To extend: subclass `GameMode` for another mode, subclass `TrackGenerator` for another track style, `Controller` for a gamepad or a
-smarter opponent, `HudWidget` for more HUD, or add a `Theme` to `racer/track/theme.py`.
+To extend: add a line to `CarModel` (and a `BodyShape`) for another car, subclass `Song` for more music, subclass `Boost` or `Attack` for another instant power-up (and add it to
+`INSTANT_POWER_UPS`), subclass `GameMode` (and `RaceRules` if it is won differently) for another mode, subclass `TrackGenerator` for another track style, `Controller` for a gamepad or a
+smarter opponent, `HudWidget` for more HUD, or add a `Theme` to `THEMES` in `racer/track/theme.py` (not to `SEEDED_THEMES`, which would change existing tracks).
 
 ## Test
 

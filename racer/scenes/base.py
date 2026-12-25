@@ -5,12 +5,23 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from ..audio import Cue
+from ..music import Track as Music
+
 if TYPE_CHECKING:
     from ..app import Application
 
 
+MENU_CUES = {
+    **dict.fromkeys((pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_SPACE), Cue.MOVE),
+    pygame.K_RETURN: Cue.CONFIRM, pygame.K_KP_ENTER: Cue.CONFIRM, pygame.K_ESCAPE: Cue.BACK,
+}
+
+
 class Scene(ABC):
     is_overlay = False      # draw the scene underneath first
+    music: Music | None = Music.MENU    # None: whatever the scene underneath plays
+    cues: dict[int, Cue] = MENU_CUES    # sounds of the keys
     freezes_below = True    # stop updating the scene underneath
 
     def __init__(self, app: "Application") -> None:
@@ -44,8 +55,16 @@ class SceneStack:
             self.pop()
         self.push(scene)
 
+    @property
+    def current(self) -> Scene:
+        return self._scenes[-1]
+
+    @property
+    def music(self) -> Music:
+        return next((scene.music for scene in reversed(self._scenes) if scene.music), Music.MENU)
+
     def handle(self, event: pygame.event.Event) -> None:
-        self._scenes[-1].handle(event)
+        self.current.handle(event)
 
     def update(self, dt: float) -> None:
         for scene in reversed(self._scenes[:]):

@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 
 from ..config import CarSpec, Difficulty, TrackConfig
 from ..garage import CarSetup
-from ..modes import GAME_MODES, GameMode
+from ..track.theme import Theme
+from .modes import GAME_MODES, GameMode
 
 
 @dataclass(frozen=True)
@@ -17,5 +18,6 @@ class RaceConfig:
     difficulty: Difficulty = Difficulty.NORMAL
     mode: GameMode = GAME_MODES[0]
     player: CarSetup = field(default_factory=CarSetup)
+    landscape: Theme | None = None                   # None: the seed decides
     track: TrackConfig = field(default_factory=TrackConfig)
     car: CarSpec = field(default_factory=CarSpec)    # shared base, before power-ups

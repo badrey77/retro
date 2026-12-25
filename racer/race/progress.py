@@ -21,6 +21,7 @@ class LapTracker:
         self._lap_started = 0.0
         self.lap_times: list[float] = []
         self.finish_time: float | None = None
+        self.out_time: float | None = None
         self.wrong_way_time = 0.0
 
     @property
@@ -40,6 +41,19 @@ class LapTracker:
         return self.finish_time is not None
 
     @property
+    def is_out(self) -> bool:
+        return self.out_time is not None
+
+    @property
+    def checkpoints_passed(self) -> int:
+        return self._passed
+
+    @property
+    def next_checkpoint(self) -> float:
+        """Distance along the lap of the checkpoint the car needs next."""
+        return self._passed % self._count * self._gap
+
+    @property
     def progress(self) -> float:
         """Total race distance covered, comparable between cars."""
         return self._passed * self._gap + self._past_next_checkpoint()
@@ -54,14 +68,13 @@ class LapTracker:
     def _past_next_checkpoint(self) -> float:
         """Signed distance beyond the checkpoint the car needs next."""
         half = self._track.length / 2
-        gate = self._passed % self._count * self._gap
-        return (self.car.sample.distance - gate + half) % self._track.length - half
+        return (self.car.sample.distance - self.next_checkpoint + half) % self._track.length - half
 
     def update(self, now: float, dt: float) -> bool:
         """Advance the tracker; returns True when a lap was just completed."""
         against = self.car.velocity.dot(self.car.sample.tangent) < -60
         self.wrong_way_time = self.wrong_way_time + dt if against else 0.0
-        on_course = abs(self.car.sample.lateral) < self._track.half_width * self.OFF_COURSE
+        on_course = abs(self.car.sample.lateral) < self._track.half_width * self.OFF_COURSE or self.car.is_in_pit
         if not on_course or not 0 <= self._past_next_checkpoint() < self._gap * 0.6:
             return False
         self._passed += 1

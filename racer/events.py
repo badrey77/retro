@@ -9,6 +9,9 @@ from pygame import Vector2
 
 if TYPE_CHECKING:
     from .entities.car import Car
+    from .entities.condition import Part
+    from .money import Money
+    from .race.instant import InstantPowerUp
 
 
 class Event:
@@ -38,6 +41,51 @@ class LapCompletedEvent(Event):
 class CarFinishedEvent(Event):
     car: "Car"
     position: int
+
+
+@dataclass(frozen=True)
+class PowerUpUsedEvent(Event):
+    user: "Car"
+    power_up: "InstantPowerUp"
+    hit: tuple["Car", ...]
+    blocked: tuple["Car", ...]    # saved by a shield
+
+
+@dataclass(frozen=True)
+class HazardHitEvent(Event):
+    """A car has driven into a trap."""
+    car: "Car"
+    is_blocked: bool    # saved by a shield
+
+
+@dataclass(frozen=True)
+class CarEliminatedEvent(Event):
+    car: "Car"
+
+
+@dataclass(frozen=True)
+class TimeBonusEvent(Event):
+    seconds: float
+
+
+@dataclass(frozen=True)
+class PartWornEvent(Event):
+    """A part of a car has just dropped to a worse state."""
+    car: "Car"
+    part: "Part"
+
+
+@dataclass(frozen=True)
+class CoinCollectedEvent(Event):
+    car: "Car"
+    value: "Money"
+
+
+@dataclass(frozen=True)
+class RepairEndedEvent(Event):
+    car: "Car"
+    cost: "Money"
+    is_complete: bool    # False if the money ran out
 
 
 E = TypeVar("E", bound=Event)

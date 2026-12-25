@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections import OrderedDict
 from random import Random
 
@@ -7,6 +8,7 @@ import pygame
 from pygame import Rect, Surface, Vector2
 
 from ..track import Track
+from ..track.theme import Texture
 from .camera import Camera
 
 ChunkKey = tuple[int, int]
@@ -81,11 +83,12 @@ class GroundRenderer:
         canvas = Surface((size * scale, size * scale))
         origin = Vector2(key) * size
         self._paint_ground(canvas, key)
-        area = Rect(origin, (size, size)).inflate(260, 260)
+        area = Rect(origin, (size, size)).inflate(420, 420)
         indices = sorted(set(self._track.point_grid.within(area)))
         half = self._track.half_width
         theme = self._theme
         if indices:
+            self._paint_pit_border(canvas, origin, area)
             self._paint_band(canvas, origin, indices, half + 26, theme.shoulder)
             self._paint_kerbs(canvas, origin, indices)
             self._paint_band(canvas, origin, indices, half, theme.asphalt)
@@ -93,6 +96,7 @@ class GroundRenderer:
             self._paint_band(canvas, origin, indices, half - 9, theme.asphalt)
             self._paint_groove(canvas, origin, indices)
             self._paint_start(canvas, origin)
+            self._paint_pit_surface(canvas, origin, area)
         return pygame.transform.smoothscale(canvas, (size, size)).convert()
 
     def _paint_ground(self, canvas: Surface, key: ChunkKey) -> None:
@@ -102,10 +106,40 @@ class GroundRenderer:
         for x in range(0, canvas.get_width(), stripe * 2):
             canvas.fill(theme.ground_alt, (x, 0, stripe, canvas.get_height()))
         rng = Random(f"{self._track.seed}/{key}")
-        for _ in range(70):
+        if theme.texture is Texture.TILES:
+            for at in range(0, canvas.get_width(), canvas.get_width() // 16):
+                pygame.draw.line(canvas, theme.detail, (at, 0), (at, canvas.get_height()), 2)
+                pygame.draw.line(canvas, theme.detail, (0, at), (canvas.get_width(), at), 2)
+            return
+        paint = {Texture.GRASS: self._grass, Texture.RIPPLES: self._ripple, Texture.PEBBLES: self._pebble,
+                 Texture.CRACKS: self._crack}[theme.texture]
+        for _ in range(16 if theme.texture is Texture.CRACKS else 70):
             x, y = rng.randrange(8, canvas.get_width() - 24), rng.randrange(8, canvas.get_height() - 16)
-            for blade in range(3):
-                pygame.draw.line(canvas, theme.detail, (x + blade * 6, y + 8), (x + blade * 7 - 1, y), 2)
+            paint(canvas, x, y, rng)
+
+    def _grass(self, canvas: Surface, x: int, y: int, rng: Random) -> None:
+        for blade in range(3):
+            pygame.draw.line(canvas, self._theme.detail, (x + blade * 6, y + 8), (x + blade * 7 - 1, y), 2)
+
+    def _ripple(self, canvas: Surface, x: int, y: int, rng: Random) -> None:
+        width = rng.randrange(24, 70)
+        points = [(x + width * i / 6, y + 4 * math.sin(i * math.pi / 3)) for i in range(7)]
+        pygame.draw.lines(canvas, self._theme.detail, False, points, 2)
+
+    def _pebble(self, canvas: Surface, x: int, y: int, rng: Random) -> None:
+        size = rng.randrange(3, 8)
+        pygame.draw.ellipse(canvas, self._theme.detail, (x, y + 2, size * 2, size * 1.5))
+        pygame.draw.ellipse(canvas, self._theme.ground_alt, (x, y, size * 2 - 2, size * 1.3))
+
+    def _crack(self, canvas: Surface, x: int, y: int, rng: Random) -> None:
+        """A thin line of glowing lava."""
+        points = [Vector2(x, y)]
+        angle = rng.uniform(0, 360)
+        for _ in range(rng.randrange(3, 7)):
+            angle += rng.uniform(-50, 50)
+            points.append(points[-1] + Vector2(rng.uniform(12, 30), 0).rotate(angle))
+        pygame.draw.lines(canvas, (120, 48, 34), False, points, 8)
+        pygame.draw.lines(canvas, self._theme.detail, False, points, 3)
 
     def _paint_band(self, canvas: Surface, origin: Vector2, indices: list[int], width: float, color) -> None:
         for i in indices:
@@ -114,6 +148,38 @@ class GroundRenderer:
     def _quad(self, origin: Vector2, i: int, left: list[Vector2], right: list[Vector2]) -> list[Vector2]:
         j = (i + 1) % len(left)
         return [(p - origin) * self.OVERSAMPLE for p in (left[i], left[j], right[j], right[i])]
+
+    def _pit_quads(self, origin: Vector2, area: Rect, width: float, beyond: float):
+        """Pieces of the pit lane in an area, where it is more than some way off the centreline."""
+        lane = self._track.pit_lane
+        if lane is None:
+            return
+        for k in sorted(set(lane.grid.within(area))):
+            if k + 1 < lane.count and abs(lane.offsets[k]) > beyond:
+                corners = (lane.point(k, -width), lane.point(k + 1, -width), lane.point(k + 1, width),
+                           lane.point(k, width))
+                yield k, [(p - origin) * self.OVERSAMPLE for p in corners]
+
+    def _paint_pit_border(self, canvas: Surface, origin: Vector2, area: Rect) -> None:
+        half = self._track.pit_lane.HALF_WIDTH if self._track.pit_lane else 0
+        for width, color in ((half + 16, self._theme.shoulder), (half, (228, 228, 222))):
+            for _, quad in self._pit_quads(origin, area, width, 60):
+                pygame.draw.polygon(canvas, color, quad)
+
+    def _paint_pit_surface(self, canvas: Surface, origin: Vector2, area: Rect) -> None:
+        """A bluish lane that crosses the road's edge line, with arrows on the way in."""
+        lane = self._track.pit_lane
+        blue = tuple(int(c * 0.72 + b * 0.28) for c, b in zip(self._theme.asphalt, (60, 120, 220)))
+        for _, quad in self._pit_quads(origin, area, (lane.HALF_WIDTH if lane else 0) - 4, 44):
+            pygame.draw.polygon(canvas, blue, quad)
+        for k, _ in self._pit_quads(origin, area, 1, 50):
+            if k % 5 == 0 and k * self._track.config.spacing < lane.RAMP:
+                tip = lane.point(k)
+                forward = (lane.point(k + 1) - tip).normalize()
+                side = Vector2(-forward.y, forward.x)
+                arrow = (tip + forward * 14, tip - forward * 4 + side * 20, tip - forward * 14 + side * 20, tip + forward * 3,
+                         tip - forward * 14 - side * 20, tip - forward * 4 - side * 20)
+                pygame.draw.polygon(canvas, (236, 240, 246), [(p - origin) * self.OVERSAMPLE for p in arrow])
 
     def _paint_kerbs(self, canvas: Surface, origin: Vector2, indices: list[int]) -> None:
         half = self._track.half_width

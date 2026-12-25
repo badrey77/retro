@@ -8,6 +8,7 @@ from pygame import Rect, Vector2
 
 from ..config import CarSpec, TrackConfig
 from .geometry import ClosedPath, SpatialGrid, clamp
+from .pit import PitLane
 from .scenery import Tree
 from .theme import Surface, Theme
 
@@ -42,6 +43,10 @@ class RacingLine:
             self._profiles[spec] = self._speed_profile(self._path, spec, self._grip)
         return self._profiles[spec]
 
+    def lap_time(self, spec: CarSpec) -> float:
+        """Duration of a perfect flying lap."""
+        return sum(size / speed for size, speed in zip(self._path.segment_lengths, self.speeds_for(spec)))
+
     @staticmethod
     def _relax(path: ClosedPath, limit: float) -> list[Vector2]:
         n = len(path)
@@ -69,12 +74,15 @@ class RacingLine:
 
 
 class Track:
-    def __init__(self, seed: str, path: ClosedPath, theme: Theme, config: TrackConfig, spec: CarSpec) -> None:
+    def __init__(self, seed: str, path: ClosedPath, theme: Theme, config: TrackConfig, spec: CarSpec,
+                 pit_lane: PitLane | None = None) -> None:
         self.seed = seed
+        self.title = seed    # tells circuits apart in records, also those with the same seed
         self.path = path
         self.theme = theme
         self.config = config
         self.half_width = config.road_width / 2
+        self.pit_lane = pit_lane
         self.racing_line = RacingLine(path, self.half_width - spec.width * 1.6, theme.road.grip)
         self.bounds = self._compute_bounds()
         self.trees: list[Tree] = []
@@ -122,7 +130,11 @@ class Track:
         return position.distance_to(self.path.points[self.nearest_index(position)]) - self.half_width
 
     def surface_at(self, sample: TrackSample) -> Surface:
-        return self.theme.road if abs(sample.lateral) <= self.half_width + 8 else self.theme.offroad
+        on_road = abs(sample.lateral) <= self.half_width + 8 or self.is_in_pit(sample)
+        return self.theme.road if on_road else self.theme.offroad
+
+    def is_in_pit(self, sample: TrackSample) -> bool:
+        return self.pit_lane is not None and self.pit_lane.contains(sample)
 
     def pose_at(self, distance: float, lateral: float = 0.0) -> GridSlot:
         i = int(distance % self.length / self.length * len(self.path)) % len(self.path)
