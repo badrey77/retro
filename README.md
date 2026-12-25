@@ -19,6 +19,16 @@ leave their mark, so knowing when to turn into the repair shop matters as much a
 - Driver profiles with picture, garage, money and records
 - Everything is made by code: tracks, artwork, sound effects and music
 
+## See it in action
+
+[Watch the gameplay video](media/pit-and-glory.mp4) (73 seconds, with sound; the computer is driving)
+
+| | |
+|---|---|
+| ![Starting grid at the beach](media/screenshots/05-grid.png) | ![Racing past a volcano](media/screenshots/08-volcano.png) |
+| ![Racing in the snow](media/screenshots/09-winter.png) | ![Repair shop in Endurance](media/screenshots/11-repair-shop.png) |
+| ![Choosing power-ups](media/screenshots/04-power-ups.png) | ![The podium](media/screenshots/12-podium.png) |
+
 Made with Python and pygame.
 
 ## Run
