@@ -4,3 +4,5 @@ __pycache__/
 records.json
 records.tmp
 profiles/
+/build/
+/dist/

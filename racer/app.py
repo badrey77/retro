@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pygame
 
 from .audio import AudioSystem
 from .config import DisplayConfig
 from .race import RaceConfig
 from .profiles import Profile, ProfileStore
+from .render.art import AppIcon
 from .scenes import SceneRouter, SceneStack
+from .storage import PROJECT, save_folder
 
 
 class Application:
@@ -16,18 +16,17 @@ class Application:
 
     MAX_FRAME = 0.1   # after a stall, slow down instead of simulating a huge jump
 
-    HOME = Path(__file__).resolve().parent.parent
-
     def __init__(self, seed: str | None = None, display: DisplayConfig = DisplayConfig(),
                  profiles: ProfileStore | None = None) -> None:
         pygame.init()
         self.display = display
         self._screen = pygame.display.set_mode(display.size, pygame.SCALED | pygame.RESIZABLE)
         pygame.display.set_caption(display.title)
+        pygame.display.set_icon(pygame.transform.smoothscale(AppIcon().paint(), (64, 64)))
         self._clock = pygame.time.Clock()
         self._running = False
         self.audio = AudioSystem.create()
-        self.profiles = profiles or ProfileStore(self.HOME / "profiles", self.HOME / "records.json")
+        self.profiles = profiles or ProfileStore(save_folder(), PROJECT / "records.json")
         self.profile: Profile | None = None
         self.scenes = SceneStack()
         self.router = SceneRouter(self)

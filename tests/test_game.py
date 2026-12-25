@@ -2,8 +2,10 @@
 import io
 import math
 import os
+import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from random import Random
 from functools import lru_cache
@@ -22,6 +24,7 @@ from racer.garage import (CarBuild, CarModel, CarSetup, CarStats, Loadout, Paint
                           Upgrade)
 from racer.money import Money, Wallet
 from racer.music import Soundtrack
+from racer.storage import PROJECT, SAVES, save_folder
 from racer.profiles import Garage, Profile, ProfileStore
 from racer.entities.condition import CarCondition, PartState
 from racer.entities.status import Dashing, Ghostly, Nitro, Repairing, Shielded, Slipping
@@ -855,6 +858,17 @@ class NameAndArtTest(unittest.TestCase):
                          StartArt(theme, "7", (200, 40, 40), [(40, 40, 200)] * 7)]
         for picture in pictures:
             self.assertEqual(picture.paint().get_size(), (1280, 720))
+
+
+class SaveFolderTest(unittest.TestCase):
+    def test_packaged_game_saves_beside_itself(self):
+        self.assertEqual(save_folder(), PROJECT / "profiles")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", str(Path(folder) / "PitAndGlory.exe")):
+            self.assertEqual(save_folder(), Path(folder).resolve() / SAVES)
+            with mock.patch("racer.storage._is_writable", return_value=False), \
+                    mock.patch.dict(os.environ, APPDATA=folder):
+                self.assertEqual(save_folder(), Path(folder) / SAVES)
 
 
 class SoundTest(unittest.TestCase):

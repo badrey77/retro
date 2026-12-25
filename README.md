@@ -27,6 +27,14 @@ Made with Python and pygame.
     .venv\Scripts\python -m pip install -r requirements.txt
     .venv\Scripts\python main.py            # or: main.py myseed
 
+## Portable version
+
+    .venv\Scripts\python -m pip install -r requirements-build.txt
+    .venv\Scripts\python build.py
+
+This makes `dist\PitAndGlory.exe`, a single file for 64-bit Windows that runs without Python or anything else.
+It keeps the drivers in a folder `Pit & Glory saves` beside it, so take that folder along to keep your progress.
+
 ## Controls
 
 | Key | Action |

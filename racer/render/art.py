@@ -224,6 +224,25 @@ class Illustration(ABC):
             quad(line, 0.493, 0.507, near, far)
 
 
+class AppIcon(Illustration):
+    """The red car in front of the sun, cut out as a square with round corners."""
+
+    SIDE = 512
+
+    def paint(self) -> Surface:
+        whole = super().paint()
+        icon = Surface((self.SIDE, self.SIDE), pygame.SRCALPHA)
+        pygame.draw.rect(icon, (255, 255, 255), icon.get_rect(), border_radius=96)
+        icon.blit(whole, (0, 0), (0, 0, self.SIDE, self.SIDE), pygame.BLEND_RGBA_MULT)
+        return icon
+
+    def compose(self) -> None:
+        self.canvas.sky(((60, 34, 96), (226, 84, 92), (255, 170, 84)), 330)
+        self.canvas.disc((255, 226, 130), (256, 236), 172)
+        self.canvas.rect((44, 36, 60), 0, 330, self.SIDE, 200)
+        CarPortrait(self.canvas, 256, 440, 470, (222, 44, 50)).front()
+
+
 class HomeArt(Illustration):
     """Dusk, a low sun and a car that is coming straight at you, with coins in the air."""
 
