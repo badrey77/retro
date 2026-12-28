@@ -1,0 +1,21 @@
+# Retro
+
+Four arcade games in the style of the classics, written in Python with pygame. Pictures, music and sounds are made by the code.
+
+| Game | What it is |
+|---|---|
+| [Pit & Glory](pit-and-glory) | Top-down racing on generated tracks, with careers, a garage, power-ups and pit stops |
+| [Chase & Glory](chase-and-glory) | The same racing world in 3D, seen from behind the car, with spectacular takedowns |
+| [Coast & Glory](coast-and-glory) | An open-road drive against the clock: 25 stages, five forks, ten endings |
+| [Sky & Glory](sky-and-glory) | Air battles over the Channel, 1940 to 1944: two campaigns and a flight school |
+
+Every folder is a game of its own, with its own README, controls and tests.
+
+## Play
+
+    cd sky-and-glory
+    python -m venv .venv
+    .venv\Scripts\pip install -r requirements.txt
+    .venv\Scripts\python main.py
+
+To pack a game into one portable Windows program, install `requirements-build.txt` as well and run `python build.py`.
