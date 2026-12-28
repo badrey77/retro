@@ -1,6 +1,6 @@
 # Retro
 
-Four arcade games in the style of the classics, written in Python with pygame. Pictures, music and sounds are made by the code.
+Four arcade games in the style of the classics, written in Python with pygame. Graphics and sounds are made by the code.
 
 | Game | What it is |
 |---|---|
