@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+build/
+dist/
+coast-and-glory-scores.json
