@@ -18,14 +18,20 @@ class Mode:
     lives: int = 0                 # misses that end the song; 0 if they do not
     is_slow: bool = False          # the speed can be chosen, and nothing is written down
     is_concert: bool = False
+    is_training: bool = False      # single parts of a song, and no points
+
+    @property
+    def has_results(self) -> bool:
+        return not self.is_slow and not self.is_training
 
 
 SHOW = Mode("show", "Show", "One song, and a crowd that wants to be pleased")
 CALM = Mode("relaxed", "Relaxed", "One hand is enough, left or right. Four drums, plenty of time, nobody boos", RELAXED, can_fail=False)
-PRACTICE = Mode("practice", "Practice", "Slower, as often as you like. Nobody boos, and no points are written down", can_fail=False, is_slow=True)
+PRACTICE = Mode("practice", "Practice", "A whole song, but slower. Nobody boos, and no points are written down", can_fail=False, is_slow=True)
+TRAINING = Mode("training", "Training", "The notes of one part of a song: slowly, then faster, then at normal speed", can_fail=False, is_training=True)
 STRIKES = Mode("strikes", "Three strikes", "The third miss ends the song", lives=3)
-CONCERT = Mode("concert", "Whole concert", "All four songs without going home. The crowd remembers everything", is_concert=True)
-MODES = SHOW, CALM, PRACTICE, STRIKES, CONCERT
+CONCERT = Mode("concert", "Whole concert", "The whole set without going home. The crowd remembers everything", is_concert=True)
+MODES = SHOW, CALM, TRAINING, PRACTICE, STRIKES, CONCERT
 
 SPEEDS = 50, 60, 70, 80, 90        # percent
 

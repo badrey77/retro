@@ -7,8 +7,8 @@ import pygame
 from pygame import Rect, Surface
 
 from .audio import Cue
-from .game import (ALL_LEVELS, CRASH, FLOOR, FOUR, HAT, KICK, LANES, LESSONS, LEVELS, MODES, RELAXED, RIDE, SHOW, SNARE, SONGS, SPEEDS, TOM,
-                   Grade, Lane, Lesson, Mode, Plan, Session, Song, Step, Verdict, chart)
+from .game import (ALL_LEVELS, CRASH, FLOOR, FOUR, HAT, KICK, LANES, LESSONS, LEVELS, MODES, RELAXED, RIDE, SHOW, SNARE, SONGS, SPEEDS, TOM, TRAINING,
+                   Grade, Lane, Lesson, Mode, Plan, Session, Song, Step, Verdict, chart, parts)
 from .gamepad import A, B, BACK, DOWN, LB, LEFT, LT, RB, RIGHT, RT, START, UP, X, Y
 from .ui import ACCENT, GAIN, GLORY, GOLD, INK, LOSS, MUTED, draw_bar, draw_hint, draw_panel, draw_stars, draw_text, number, wrapped
 from .view.kit import PADS
@@ -239,9 +239,14 @@ class ListScene(Scene):
             rect = Rect(210, 116 + i * high, 860, high - 10)
             is_on = i == self.row
             draw_panel(target, rect, 232 if is_on else 175, edge=ACCENT if is_on else None)
-            draw_text(target, name, (rect.x + 26, rect.centery - 32), 30, INK if is_on else MUTED, bold=True)
-            draw_text(target, text, (rect.x + 26, rect.centery + 7), 19, INK if is_on else MUTED)
-            draw_text(target, side, (rect.right - 26, rect.centery - 14), 22, GOLD, "midright", True)
+            color = INK if is_on else MUTED
+            if high < 80:           # everything in one line
+                draw_text(target, name, (rect.x + 26, rect.centery), 28, color, "midleft", True)
+                draw_text(target, text, (rect.x + 300, rect.centery), 19, color, "midleft")
+            else:
+                draw_text(target, name, (rect.x + 26, rect.centery - 32), 30, color, bold=True)
+                draw_text(target, text, (rect.x + 26, rect.centery + 7), 19, color)
+            draw_text(target, side, (rect.right - 26, rect.centery), 22, GOLD, "midright", True)
 
 
 class ModeScene(ListScene):
@@ -286,7 +291,7 @@ class SongScene(ListScene):
         return Plan(self.mode, song, self.level, self.app.scores.speed if self.mode.is_slow else 100)
 
     def look_at(self) -> None:
-        if not self.mode.is_slow:            # those are only recorded when they are really played
+        if self.mode.has_results:            # those are only recorded when they are really played
             self.app.audio.studio.want(SONGS[self.row])
 
     def turn(self, way: int) -> None:
@@ -295,7 +300,7 @@ class SongScene(ListScene):
             self.app.scores.save()
 
     def choose(self) -> None:
-        self.app.go(LoadingScene(self.app, self.plan))
+        self.app.go(PartScene(self.app, self.demo, SONGS[self.row], self.level) if self.mode.is_training else LoadingScene(self.app, self.plan))
 
     def back(self) -> None:
         self.app.go(ModeScene(self.app, self.demo, MODES.index(self.mode)))
@@ -305,18 +310,20 @@ class SongScene(ListScene):
         scores, mode = self.app.scores, self.mode
         draw_text(target, "TONIGHT'S SET" if mode is SHOW else mode.name.upper(), (640, 62), 64, INK, "center", is_poster=True)
         for i, song in enumerate(SONGS):
-            rect = Rect(230, 122 + i * 108, 820, 96)
+            rect = Rect(170, 104 + i * 56, 940, 49)
             is_on = i == self.row or mode.is_concert
-            draw_panel(target, rect, 232 if is_on else 165, edge=song.lights[0] if is_on else None)
-            draw_text(target, song.title, (rect.x + 26, rect.y + 12), 34, INK if is_on else MUTED, bold=True)
+            draw_panel(target, rect, 232 if is_on else 175, edge=song.lights[0] if is_on else None)
+            color = INK if is_on else MUTED
+            draw_text(target, song.title, (rect.x + 22, rect.centery), 27, color, "midleft", True)
             plan = self._plan(song)
             seconds = int(plan.record.end)
-            draw_text(target, f"{song.style}    {round(plan.record.bpm)} bpm    {seconds // 60}:{seconds % 60:02d}", (rect.x + 26, rect.y + 58), 19, MUTED)
-            if mode.is_slow or mode.is_concert:
+            draw_text(target, song.style, (rect.x + 290, rect.centery), 18, color, "midleft")
+            draw_text(target, f"{round(plan.record.bpm)} bpm   {seconds // 60}:{seconds % 60:02d}", (rect.x + 690, rect.centery), 18, MUTED, "midright")
+            if not mode.has_results or mode.is_concert:
                 continue
             best = scores.of(plan.score_key, self.level)
-            draw_stars(target, (rect.right - 110, rect.y + 32), best["stars"] if best else 0, 13)
-            draw_text(target, f"{number(best['points'])}   {best['percent']} %" if best else "not played yet", (rect.right - 110, rect.y + 68), 18, GOLD if best else MUTED, "center")
+            draw_stars(target, (rect.x + 765, rect.centery), best["stars"] if best else 0, 10)
+            draw_text(target, f"{number(best['points'])}  {best['percent']} %" if best else "not played", (rect.right - 18, rect.centery), 17, GOLD if best else MUTED, "midright")
         if mode.level is None:
             for i, level in enumerate(LEVELS):
                 rect = Rect(0, 0, 190, 46)
@@ -542,7 +549,7 @@ class ResultScene(Scene):
         super().__init__(app)
         self.plan, self.session = plan, session
         self.percent = round(100 * session.quality)
-        self.is_record = not session.is_over and not plan.mode.is_slow and app.scores.submit(plan.score_key, plan.level, session.points, session.stars, self.percent)
+        self.is_record = not session.is_over and plan.mode.has_results and app.scores.submit(plan.score_key, plan.level, session.points, session.stars, self.percent)
         self.error = round(session.mean_error * 1000)        # milliseconds
         self.is_corrected = False
         app.audio.stop()
@@ -615,6 +622,7 @@ class TutorialScene(ListScene):
 class LessonScene(DrumScene):
     """One step after the other; whoever does not manage a step tries it again."""
     REST = 1.6                     # seconds for a word of praise
+    hint = "Esc: leave the lesson", "{START}: leave the lesson"
 
     def __init__(self, app: "Application", lesson: Lesson) -> None:
         super().__init__(app)
@@ -692,8 +700,11 @@ class LessonScene(DrumScene):
             self.at += 1
             self._begin()
         else:
-            self.app.scores.finish(self.lesson.key)
-            self._leave()
+            self._end()
+
+    def _end(self) -> None:
+        self.app.scores.finish(self.lesson.key)
+        self._leave()
 
     def draw(self, target: Surface) -> None:
         self.stage.draw()
@@ -726,4 +737,74 @@ class LessonScene(DrumScene):
         elif step.lane:
             keys = (ONE_PRINTED if self.app.pads.in_use else ONE_NAMES) if self.stage.is_one_handed else PRINTED if self.app.pads.in_use else NAMES
             draw_text(target, f"{step.lane.name}:  {keys[step.lane]}", (640, 210), 46, step.lane.color, "center", is_poster=True)
-        draw_hint(target, self.app.pads.hint("Esc: leave the lesson", "{START}: leave the lesson"))
+        draw_text(target, self.app.pads.hint(*self.hint), (640, 82 + 30 * len(lines)), 17, MUTED, "center")      # below are the drums
+
+
+class PartScene(ListScene):
+    """Which part of a song to train."""
+
+    def __init__(self, app: "Application", demo: Performance, song: Song, level: int, row: int = 0) -> None:
+        super().__init__(app, demo, row)
+        self.song, self.level, self.parts = song, level, parts(song, level)
+        self.count = len(self.parts) + 1
+
+    def choose(self) -> None:
+        chosen = self.parts if self.row == 0 else [self.parts[self.row - 1]]
+        self.app.go(TrainingScene(self.app, self.song, self.level, chosen, self.row))
+
+    def back(self) -> None:
+        self.app.go(SongScene(self.app, self.demo, TRAINING, self.song))
+
+    def draw(self, target: Surface) -> None:
+        self.demo.draw(False)
+        done = self.app.scores.lessons
+        rows = [("Everything", "One part after the other", f"{sum(p.key in done for p in self.parts)} of {len(self.parts)}")]
+        self.draw_rows(target, f"{self.song.title}, {LEVELS[self.level].name}".upper(), rows + [(p.title, p.text, "Done" if p.key in done else "") for p in self.parts])
+        draw_hint(target, self.app.pads.hint("Up and down    Enter: train    Esc: back", "{A} train    {B} back"))
+
+
+class TrainingScene(LessonScene):
+    """The same notes slowly, faster and at normal speed. Who fails twice gets a slower one again."""
+    pad_keys = {**DrumScene.pad_keys, LEFT: pygame.K_LEFT, RIGHT: pygame.K_RIGHT}
+    hint = "Left: slower    Right: faster    Esc: other part", "D-pad left: slower    right: faster    {START}: other part"
+
+    def __init__(self, app: "Application", song: Song, level: int, chosen: list[Lesson], row: int) -> None:
+        self.song, self.level, self.row, self._fails = song, level, row, 0
+        self._parts = [part for part in chosen for _ in part.steps]        # the one that each step belongs to
+        super().__init__(app, Lesson("training", song.title, "", tuple(step for part in chosen for step in part.steps), level))
+
+    @property
+    def _is_slowest(self) -> bool:
+        return self.at == 0 or self._parts[self.at - 1] is not self._parts[self.at]
+
+    @property
+    def _is_fastest(self) -> bool:
+        return self.at + 1 == len(self._parts) or self._parts[self.at + 1] is not self._parts[self.at]
+
+    def press(self, key: int) -> None:
+        if key == pygame.K_LEFT and not self._is_slowest or key == pygame.K_RIGHT and not self._is_fastest:
+            self.at += 1 if key == pygame.K_RIGHT else -1
+            self._fails = 0
+            self.app.audio.stop()
+            self._begin()
+        else:
+            super().press(key)
+
+    def _go_on(self) -> None:
+        if self._is_done:
+            self._fails = 0
+            if self._is_fastest:
+                self.app.scores.finish(self._parts[self.at].key)
+        else:
+            self._fails += 1
+            if self._fails == 2 and not self._is_slowest:
+                self._fails, self.at = 0, self.at - 1
+        super()._go_on()
+
+    def _end(self) -> None:
+        self._leave()
+
+    def _leave(self) -> None:
+        self.app.audio.stop()
+        self.app.audio.studio.end_training()
+        self.app.go(PartScene(self.app, TitleScene(self.app).demo, self.song, self.level, self.row))

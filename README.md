@@ -10,7 +10,7 @@ Seven arcade games in the style of the classics, written in Python with pygame. 
 | [Sky & Glory](sky-and-glory) | Air battles over the Channel, 1940 to 1944: two campaigns and a flight school |
 | [Inglorious Fighters](inglorious-fighters) | 3D fighting, one against one: six fighters, six arenas, three buttons, and a ladder of quarrelling rivals |
 | [Dust & Glory](dust-and-glory) | A shootout in the old west with the camera on rails: one story in nine chapters and thirty stages, five more modes, and an armory |
-| [Rock & Glory](rock-and-glory) | Drums in a rock band, seen from the drummer's stool: four songs, five modes, one of them for a single hand, a drum school, and a crowd that is hard to please |
+| [Rock & Glory](rock-and-glory) | Drums in a rock band, seen from the drummer's stool: eight songs, six modes, one of them for a single hand, a drum school, and a crowd that is hard to please |
 
 Every folder is a game of its own, with its own README, controls and tests.
 

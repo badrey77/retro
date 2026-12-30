@@ -51,7 +51,7 @@ class Studio:
                     return
             mix = Recording(song).mix()
             with self._change:
-                self._mixes[song.key] = mix
+                self._mixes[song.key] = synth.pack(mix)       # half as big
                 self._forget()
                 self._change.notify_all()
 
@@ -68,9 +68,20 @@ class Studio:
     def _forget(self) -> None:
         self._mixes = {key: mix for key, mix in self._mixes.items() if "@" not in key or key == self._slow}
 
+    def end_training(self) -> None:
+        """Single parts are recorded quickly, and need not be kept."""
+        with self._change:
+            self._wanted = [s for s in self._wanted if "#" not in s.key]
+            self._mixes = {key: mix for key, mix in self._mixes.items() if "#" not in key}
+
     def get(self, song: Song) -> np.ndarray | None:
         with self._change:
-            return self._mixes.get(song.key)
+            mix = self._mixes.get(song.key)
+        return None if mix is None else mix.astype(np.float32) / synth.LOUDEST
+
+    def has(self, song: Song) -> bool:
+        with self._change:
+            return song.key in self._mixes
 
 
 class Audio:
@@ -130,7 +141,7 @@ class Audio:
     # --- the record ---
 
     def is_recorded(self, song: Song) -> bool:
-        return not self.is_on or self.studio.get(song) is not None
+        return not self.is_on or self.studio.has(song)
 
     def start(self, song: Song | None, for_player: list[Stroke] = ()) -> None:
         """Play a song from the beginning. The strokes of the player are left out of it."""

@@ -8,6 +8,7 @@ import numpy as np
 
 RATE = 44100
 TAU = math.tau
+LOUDEST = 32000      # of 16 bits
 
 
 def hertz(pitch: float) -> float:
@@ -185,4 +186,4 @@ def stereo(samples: np.ndarray, pan: float) -> np.ndarray:
 
 def pack(mix: np.ndarray) -> np.ndarray:
     """16 bits for the sound card."""
-    return np.ascontiguousarray((np.clip(mix, -1, 1) * 32000).astype(np.int16))
+    return np.ascontiguousarray((np.clip(mix, -1, 1) * LOUDEST).astype(np.int16))

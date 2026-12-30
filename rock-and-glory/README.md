@@ -10,11 +10,15 @@ The record has no drums on it: what you hear of them is what you play. If you mi
 | Song | | Tempo |
 |---|---|---|
 | **Paper Crowns** | Pop rock, wide open | 116 |
+| **Harbour Lights Out** | A slow one, for the lighters | 74 |
 | **Static Heart** | Punk with a hook | 138 |
+| **Neon Coast** | Dance rock, four on the floor | 122 |
 | **Slow Thunder** | A heavy shuffle in threes | 92 |
+| **Loose Change** | Funk, and the gaps count too | 102 |
+| **Salt and Wire** | Surf guitar in a storm | 156 |
 | **Iron Weather** | Metal, and it does not wait | 150 |
 
-All four were written for this game. The singer sings vowels, no words.
+All eight were written for this game. The singer sings vowels, no words.
 
 Levels: *Easy* takes one hand and one foot, *Medium* both hands, *Hard* is the whole drum part. On the lower levels the record plays the strokes that are left out.
 
@@ -22,11 +26,12 @@ Levels: *Easy* takes one hand and one foot, *Medium* both hands, *Hard* is the w
 
 - **Show**: one song, and a crowd that wants to be pleased.
 - **Relaxed**: one hand is enough, left or right. Four drums, one note at a time, wider timing, and nobody boos. The record plays everything else, the foot too.
-- **Practice**: any song at 50 to 90 % of its speed. Nobody boos, and no points are written down.
+- **Training**: the notes of one part of a song, at 60 %, 80 % and then normal speed. The next speed comes when 70 % of the notes were hit; after two failures it gets slower again. Left and right change the speed by hand.
+- **Practice**: any whole song at 50 to 90 % of its speed. Nobody boos, and no points are written down.
 - **Three strikes**: the third miss ends the song.
-- **Whole concert**: all four songs in a row. Points, streak and crowd go on from one to the next.
+- **Whole concert**: all eight songs in a row. Points, streak and crowd go on from one to the next.
 
-Every mode but Practice has its own best results.
+Every mode but Training and Practice has its own best results.
 
 ## Drum school
 
@@ -81,7 +86,7 @@ The best results, the finished lessons and the timing are kept in `rock-and-glor
 
 ## How it is made
 
-- `rock/game`: the rules, without graphics or sound. `songs.py` has the four songs in a notation of its own, `chart.py` turns the drum part into notes for each level, `session.py` judges the strokes. `modes.py` has the modes, `lessons.py` the drum school.
+- `rock/game`: the rules, without graphics or sound. `songs.py` has the eight songs in a notation of its own, `chart.py` turns the drum part into notes for each level, `session.py` judges the strokes. `modes.py` has the modes, `lessons.py` the drum school, `training.py` the parts of a song.
 - `rock/synth.py`: the instruments, from formulas. `rock/record.py` lets the band play a song.
 - `rock/audio.py`: the sound card, and the clock that everything follows.
 - `rock/view`: the pictures. `kit.py` drums, sticks and notes, `band.py` musicians and crowd, `show.py` hall and lights, `stage.py` the graphics card.

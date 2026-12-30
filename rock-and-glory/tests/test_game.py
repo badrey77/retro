@@ -12,9 +12,9 @@ import pygame
 
 from rock.app import Application
 from rock.game import (ALL_LEVELS, CALM, CONCERT, CRASH, FLOOR, FOUR, HAT, LESSONS, LEVELS, MODES, PRACTICE, RELAXED, SHOW, SNARE, SONGS, STRIKES,
-                       Grade, Plan, Session, Stroke, chart, drum_part)
+                       TEMPOS, TRAINING, Grade, Plan, Session, Stroke, chart, drum_part, parts)
 from rock.record import Recording, with_drums
-from rock.scenes import (KEYS, ONE_KEYS, LessonScene, LoadingScene, ModeScene, PlayScene, ResultScene, SongScene, SoundcheckScene, TitleScene,
+from rock.scenes import (KEYS, ONE_KEYS, LessonScene, LoadingScene, ModeScene, PartScene, PlayScene, TrainingScene, ResultScene, SongScene, SoundcheckScene, TitleScene,
                          TutorialScene)
 from rock.scores import ScoreBook
 from rock.view.kit import PADS
@@ -131,6 +131,19 @@ class Modes(unittest.TestCase):
         self.assertAlmostEqual(plan.record.beat, 2 * SONGS[0].beat)
         self.assertNotEqual(plan.record.key, SONGS[0].key)
 
+    def test_training_goes_from_slow_to_normal(self):
+        for song in SONGS:
+            for level in range(3):
+                found = parts(song, level)
+                self.assertGreaterEqual(len(found), 4)
+                self.assertEqual(len({p.title for p in found}), len(found))
+                for part in found:
+                    songs = [s.song for s in part.steps]
+                    self.assertEqual([round(100 * s.bpm / song.bpm) for s in songs], [60, 80, 100])
+                    counts = {len(chart(s, level)) for s in songs}
+                    self.assertEqual(len(counts), 1)           # the same notes at every speed
+        self.assertEqual(TEMPOS[-1][0], 100)
+
     def test_every_mode_has_its_own_list(self):
         self.assertEqual(len({Plan(m, SONGS[0], 0).score_key for m in MODES}), len(MODES))
         self.assertEqual(Plan(SHOW, SONGS[0], 0).score_key, SONGS[0].key)      # results from before there were modes
@@ -202,6 +215,7 @@ class Screens(unittest.TestCase):
             session.hit(n.lane, n.time + 0.03)
         for scene in (TitleScene(app), SongScene(app, TitleScene(app).demo), SoundcheckScene(app), ModeScene(app, TitleScene(app).demo),
                       *(SongScene(app, TitleScene(app).demo, m) for m in MODES), *(LoadingScene(app, Plan(m, song, 0)) for m in MODES),
+                      PartScene(app, TitleScene(app).demo, song, 1), TrainingScene(app, song, 1, parts(song, 1), 0),
                       TutorialScene(app, TitleScene(app).demo), *(ResultScene(app, Plan(m, song, 0), session) for m in MODES)):
             app.go(scene)
             app.tick(1 / 60)
@@ -243,6 +257,48 @@ class Screens(unittest.TestCase):
         finally:
             time.perf_counter, audio.is_on = real, was_on
             audio.stop()
+
+    def _train(self, skill, seconds):
+        """skill: which steps the pupil can play. Returns the steps in the order they came."""
+        app, audio = self.app, self.app.audio
+        app.scores.lessons.clear()
+        was_on, audio.is_on = audio.is_on, False
+        clock, real = [0.0], time.perf_counter
+        time.perf_counter = lambda: clock[0]
+        try:
+            audio.stop()
+            scene = app.scene = TrainingScene(app, SONGS[0], 1, parts(SONGS[0], 1)[:1], 1)
+            seen, last = [], None
+            for _ in range(60 * seconds):
+                clock[0] += 1 / 60
+                if scene.stage is not last:
+                    seen.append(scene.at)
+                    last = scene.stage
+                if scene.at in skill:
+                    for note in scene.stage.ahead(0.0):
+                        scene.strike(note.lane)
+                scene.update(1 / 60)
+                if app.scene is not scene:
+                    break
+            return seen
+        finally:
+            time.perf_counter, audio.is_on = real, was_on
+            audio.stop()
+
+    def test_training(self):
+        self.assertEqual(self._train({0, 1, 2}, 200), [0, 1, 2])
+        self.assertIsInstance(self.app.scene, PartScene)
+        self.assertEqual(self.app.scores.lessons, [parts(SONGS[0], 1)[0].key])
+        self.assertEqual(self._train({0, 1}, 140)[:6], [0, 1, 2, 2, 1, 2])      # too fast twice: slower again
+        self.assertEqual(self.app.scores.lessons, [])
+
+    def test_training_by_hand(self):
+        scene = self.app.scene = TrainingScene(self.app, SONGS[0], 0, parts(SONGS[0], 0), 0)
+        for key, at in ((pygame.K_LEFT, 0), (pygame.K_RIGHT, 1), (pygame.K_RIGHT, 2), (pygame.K_RIGHT, 2), (pygame.K_LEFT, 1)):
+            scene.press(key)
+            self.assertEqual(scene.at, at)
+        scene.press(pygame.K_ESCAPE)
+        self.assertIsInstance(self.app.scene, PartScene)
 
     def test_a_lazy_pupil_stays(self):
         app, audio = self.app, self.app.audio

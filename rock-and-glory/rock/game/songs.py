@@ -1,4 +1,4 @@
-"""Four songs, written for this game.
+"""Eight songs, written for this game.
 
 A bar has 16 steps, or 12 in a shuffle. In the drum patterns x is a stroke and o an open hi-hat.
 In guitar and bass patterns X rings, m is muted with the palm, - lets it ring on and . is silence; they play the chord of the bar.
@@ -194,7 +194,89 @@ IRON_WEATHER = Song("iron", "Iron Weather", "Metal, and it does not wait", 150, 
     Section("End", "Em Em Em", GALLOP, LAST, _RIFF_4 + " e2p/16", "riff")),
     ((90, 255, 170), (255, 48, 48), (200, 210, 255)), difficulty=4)
 
-SONGS = PAPER_CROWNS, STATIC_HEART, SLOW_THUNDER, IRON_WEATHER
+_VERSE_5 = """e4/4 e4/2 d4/2 c4/8   d4/4 d4/2 c4/2 b3/8   c4/4 c4/2 b3/2 a3/4 c4/4   a3/10 ./6
+              e4/4 g4/4 e4/4 d4/4   d4/8 b3/4 d4/4   c4/4 a3/4 c4/4 f4/4   d4/10 ./6"""
+_CHORUS_5 = """a4/6 g4/2 f4/4 c4/4   g4/10 e4/6   d4/4 g4/4 b4/8   c5/8 a4/8
+               a4/6 g4/2 f4/4 a4/4   g4/8 e4/8   g4/4 a4/4 b4/4 g4/4   d4/12 ./4"""
+BALLAD = {"h": EIGHTHS, "s": BACKBEAT, "k": "x.......x......." + "x.....x.x......."}
+WIDE = {"r": EIGHTHS, "s": BACKBEAT, "k": "x.....x.x......." + "x.......x.x....."}
+
+HARBOUR_LIGHTS = Song("harbour", "Harbour Lights Out", "A slow one, for the lighters", 74, (
+    Section("Intro", "C G Am F", {"h": QUARTERS, "k": "x.......x......."}, FILL_SNARE, HOLD, "X-------X-------", organ=True, loud=0.7),
+    Section("Verse", "C G Am F C G F G", BALLAD, FILL_SNARE, "", "X-----X-X-------", _VERSE_5, organ=True, crash=False, loud=0.7),
+    Section("Chorus", "F C G Am F C G G", WIDE, FILL_DOWN, HOLD, "X-----X-X---X---", _CHORUS_5, organ=True),
+    Section("Solo", "C G Am F", TOMS, FILL_DOWN, HOLD, "X-----X-X-------", organ=True, loud=0.9, lead="""
+        e4/4 g4/4 c5/6 b4/2   d5/8 b4/4 g4/4   c5/2 d5/2 e5/6 d5/2 c5/4   a4/8 c5/4 b4/4"""),
+    Section("Chorus", "F C G Am F C G G", WIDE, FILL_ROLL, HOLD, "X-----X-X---X---", _CHORUS_5, organ=True),
+    Section("End", "C G F C", BALLAD, LAST, HOLD, "X-------X-------", "e4/8 g4/8   d4/8 b3/8   c4/8 a3/8   c4/16", organ=True, loud=0.8)),
+    ((255, 190, 120), (110, 130, 255), (255, 120, 170)), difficulty=1)
+
+_VERSE_6 = """a3/2 a3/2 d4/4 c4/4 a3/4   a#3/6 ./2 d4/4 c4/4   a3/2 a3/2 c4/4 f4/4 c4/4   g3/8 ./8
+              a3/2 a3/2 d4/4 f4/4 d4/4   f4/6 d4/2 a#3/8   c4/4 a3/4 c4/4 f4/4   e4/10 ./6"""
+_CHORUS_6 = """a4/6 g4/2 f4/4 d4/4   f4/8 d4/4 f4/4   a4/6 g4/2 a4/4 c5/4   g4/12 ./4
+               a4/6 g4/2 f4/4 a4/4   a#4/8 a4/4 f4/4   c5/6 a4/2 g4/4 f4/4   g4/8 e4/4 ./4"""
+PULSE = {"h": "..o...o...o...o.", "s": BACKBEAT, "k": QUARTERS}
+DANCE = {"h": "x.o.x.o.x.o.x.o.", "s": BACKBEAT, "k": QUARTERS}
+DANCE_WIDE = {"r": EIGHTHS, "s": BACKBEAT, "k": "x...x...x...x.x."}
+
+NEON_COAST = Song("neon", "Neon Coast", "Dance rock, four on the floor", 122, (
+    Section("Intro", "Dm A# F C", FOUR, FILL_SNARE, "", "X.X.X.X.X.X.X.X.", organ=True, loud=0.8),
+    Section("Verse", "Dm A# F C Dm A# F C", PULSE, FILL_SNARE, "..X...X...X...X.", "X.XX..X.X.XX..X.", _VERSE_6, loud=0.85),
+    Section("Chorus", "Dm A# F C Dm A# F C", DANCE, FILL_DOWN, RING, "X.X.X.X.X.X.X.X.", _CHORUS_6, organ=True),
+    Section("Verse", "Dm A# F C Dm A# F C", PULSE, FILL_SNARE, "..X...X...X...X.", "X.XX..X.X.XX..X.", _VERSE_6, organ=True, loud=0.9),
+    Section("Chorus", "Dm A# F C Dm A# F C", DANCE, FILL_DOWN, RING, "X.X.X.X.X.X.X.X.", _CHORUS_6, organ=True),
+    Section("Break", "A# C Dm Dm A# C A A", TOMS, FILL_ROLL, HOLD, "X---X---X---X---", organ=True, lead="""
+        d5/2 f5/2 d5/2 a#4/2 f4/4 a#4/4   c5/2 e5/2 g5/4 e5/4 c5/4   d5/6 e5/2 f5/8   a5/4 f5/4 d5/8
+        a#4/2 d5/2 f5/4 a#5/8   g5/4 e5/4 c5/4 e5/4   c#5/2 e5/2 a5/4 g5/4 e5/4   a5/12 ./4"""),
+    Section("Chorus", "Dm A# F C Dm A# F C", DANCE_WIDE, FILL_ROLL, RING, "X.X.X.X.X.X.X.X.", _CHORUS_6, organ=True),
+    Section("End", "Dm Dm Dm", DANCE, LAST, HOLD, "X.X.X.X.X.X.X.X.", "a4/8 f4/8   d4/16   d4/16", organ=True)),
+    ((255, 70, 200), (70, 230, 255), (140, 90, 255)), difficulty=2)
+
+_RIFF_7 = "a2/2 ./1 a2m/1 c3/2 ./2 d3/2 ./1 d#3m/1 e3/2 g2/2   a2/2 ./1 a2m/1 c3/2 ./2 d3/2 c3/2 a2/4"
+_VERSE_7 = """a3/2 c4/2 ./2 a3/2 c4/2 d4/2 ./4   e4/2 d4/2 c4/2 a3/4 ./6   a3/2 c4/2 ./2 a3/2 d4/2 c4/2 ./4   f#4/4 d4/4 a3/4 ./4
+              a3/2 c4/2 ./2 a3/2 c4/2 d4/2 ./4   e4/2 g4/2 e4/2 d4/2 c4/2 a3/2 ./4   f#4/2 f#4/2 ./2 d4/2 f#4/2 a4/2 ./4   g#4/8 ./8"""
+_CHORUS_7 = """a4/4 a4/2 g4/2 f4/4 c4/4   b4/4 b4/2 a4/2 g4/4 d4/4   c5/8 a4/8   e4/4 g4/4 a4/4 ./4
+               a4/4 a4/2 g4/2 f4/4 a4/4   b4/4 b4/2 a4/2 g4/4 b4/4   c5/6 b4/2 g4/8   g#4/8 b4/4 ./4"""
+FUNK = {"h": "x.x.x.xxx.x.x.x.", "s": "....x..x.x..x..." + "....x..x.x..x..x", "k": "x.x.......x..x.." + "x..x......x....."}
+FUNK_OPEN = {"h": "x.x.x.x.x.x.x.o.", "s": BACKBEAT, "k": "x.....xx..x....." + "x.x...x...x..x.."}
+SCRATCH, SLAP = "..X...mX..m.X...", "X..X..X...X.X-.."
+
+LOOSE_CHANGE = Song("change", "Loose Change", "Funk, and the gaps count too", 102, (
+    Section("Riff", "Am Am Am Am", FUNK_OPEN, FILL_SNARE, _RIFF_7 + " " + _RIFF_7, "riff"),
+    Section("Verse", "Am Am D D Am Am D E", FUNK, FILL_DOWN, SCRATCH, SLAP, _VERSE_7, loud=0.85),
+    Section("Chorus", "F G Am Am F G C E", PUSH, FILL_DOWN, RING, "X-X-X-X-X-X-X-X-", _CHORUS_7, organ=True),
+    Section("Riff", "Am Am", FUNK, FILL_ROLL, _RIFF_7, "riff"),
+    Section("Verse", "Am Am D D Am Am D E", FUNK, FILL_DOWN, SCRATCH, SLAP, _VERSE_7, organ=True, loud=0.88),
+    Section("Solo", "Am Am D D F G E E", FUNK_OPEN, FILL_ROLL, SCRATCH, SLAP, organ=True, lead="""
+        a4/2 c5/1 d5/1 e5/4 d5/2 c5/2 a4/4   g4/2 a4/2 c5/4 a4/8   f#4/2 a4/2 d5/4 f#5/4 e5/4   d5/6 c5/2 a4/8
+        a4/2 c5/2 f5/4 e5/4 c5/4   b4/2 d5/2 g5/4 f5/4 d5/4   e5/2 g#5/2 b5/4 g#5/4 e5/4   e5/12 ./4"""),
+    Section("Chorus", "F G Am Am F G C E", RIDING, FILL_ROLL, RING, "X-X-X-X-X-X-X-X-", _CHORUS_7, organ=True),
+    Section("End", "Am Am Am", FUNK_OPEN, LAST, _RIFF_7 + " a2p/16", "riff")),
+    ((255, 160, 40), (160, 80, 255), (80, 230, 140)), difficulty=3)
+
+_THEME_8 = """a4/2 a4/2 b4/2 c5/2 b4/4 a4/4   e4/8 a4/8   g4/2 g4/2 a4/2 b4/2 a4/4 g4/4   d4/8 g4/8
+              f4/2 f4/2 g4/2 a4/2 g4/4 f4/4   c5/8 a4/8   g#4/2 g#4/2 a4/2 b4/2 d5/4 b4/4   e5/12 ./4"""
+_CHORUS_8 = """e4/8 g4/8   d4/8 g4/8   e4/8 a4/8   g#4/12 ./4
+               g4/8 c5/8   b4/8 g4/8   c5/4 b4/4 a4/4 e4/4   g#4/12 ./4"""
+SURF = {"r": EIGHTHS, "s": "....x.x.....x...", "k": "x.......x......."}
+SURF_TOMS = {"f": "x.x.x.x.x.x.x.x.", "s": BACKBEAT, "k": QUARTERS}
+SURF_OPEN = {"h": "o.o.o.o.o.o.o.o.", "s": "....x.x.....x...", "k": "x.......x.x....."}
+
+SALT_AND_WIRE = Song("salt", "Salt and Wire", "Surf guitar in a storm", 156, (
+    Section("Intro", "Am Am E E", SURF_TOMS, FILL_SNARE, "m.m.m.m.m.m.m.m.", "X-X-X-X-X-X-X-X-"),
+    Section("Theme", "Am Am G G F F E E", SURF, FILL_SNARE, CHUG, "X-X-X-X-X-X-X-X-", lead=_THEME_8, loud=0.9),
+    Section("Chorus", "C G Am E C G Am E", SURF_OPEN, FILL_DOWN, RING, "X-X-X-X-X-X-X-X-", _CHORUS_8, organ=True),
+    Section("Theme", "Am Am G G F F E E", SURF, FILL_SNARE, CHUG, "X-X-X-X-X-X-X-X-", lead=_THEME_8, loud=0.9),
+    Section("Break", "Am Am Dm Dm Am Am E E", SURF_TOMS, FILL_STORM, HOLD, "X-X-X-X-X-X-X-X-", organ=True, lead="""
+        a4/1 b4/1 c5/1 b4/1 a4/1 b4/1 c5/1 b4/1 a4/8   e5/2 d5/2 c5/2 b4/2 a4/8   d5/1 e5/1 f5/1 e5/1 d5/1 e5/1 f5/1 e5/1 d5/8   a5/2 f5/2 e5/2 d5/2 a4/8
+        c5/2 e5/2 a5/4 e5/4 c5/4   b4/2 c5/2 e5/4 a5/8   g#5/2 e5/2 b4/2 g#4/2 b4/4 e5/4   g#5/4 b5/4 e5/8"""),
+    Section("Chorus", "C G Am E C G Am E", SURF_OPEN, FILL_DOWN, RING, "X-X-X-X-X-X-X-X-", _CHORUS_8, organ=True),
+    Section("Theme", "Am Am G G F F E E", RIDING, FILL_STORM, DRIVE, "X-X-X-X-X-X-X-X-", lead=_THEME_8),
+    Section("End", "Am Am Am", SURF, LAST, HOLD, "X-X-X-X-X-X-X-X-", lead="a4/2 c5/2 e5/4 a5/8   e5/4 c5/4 a4/8   a4/16")),
+    ((60, 200, 255), (255, 240, 190), (40, 110, 255)), difficulty=3)
+
+# from the easiest to the hardest; a concert plays them in this order
+SONGS = PAPER_CROWNS, HARBOUR_LIGHTS, STATIC_HEART, NEON_COAST, SLOW_THUNDER, LOOSE_CHANGE, SALT_AND_WIRE, IRON_WEATHER
 
 
 # --- reading the notation ---
