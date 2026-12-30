@@ -10,46 +10,53 @@ from pygame import Rect, Surface, Vector3
 from ..game import BlastEvent, CueEvent, EnemyShotEvent, HitEvent, Person, ShotEvent, State
 from ..game.ride import View
 from .effects import Effects
+from .far import Ghost, Mine, River, Shaft, Siege
 from .figure import Figures, gun_mesh
 from .horse import Horses
 from .light import LIGHTS, Light
 from .mesh import MeshBuilder
 from .stage import Eye, Mesh, Stage, placed
 from .prison import Prison
-from .things import Things
+from .things import Things, holds_torch
 from .town import Town
 from .train import Train, Wagon
 
 UP = Vector3(0, 1, 0)
-SETS = {"town": Town, "train": Train, "prison": Prison, "desert": Wagon}
-RUMBLE = {"train": 1.0, "desert": 1.4}
+SETS = {"town": Town, "train": Train, "prison": Prison, "desert": Wagon, "mine": Mine, "shaft": Shaft, "river": River, "ghost": Ghost, "siege": Siege}
+RUMBLE = {"train": 1.0, "desert": 1.4, "shaft": 1.6, "river": 0.25}
+DARK = "mine", "cave", "shaft", "storm", "theatre", "night"          # where small flames can be seen to shine
 
 
 class World:
     def __init__(self, stage: Stage, light: Light = Light(), place: str = "town") -> None:
-        self.stage, self.light = stage, light
+        self.stage, self.light, self.mood, self.look_of = stage, light, "", ""
+        self._beam: tuple | None = None
         if not hasattr(stage, "parts"):          # built once
             figures = Figures(stage)
             hand, gun = MeshBuilder(), MeshBuilder()
             gun_mesh(gun)
             _first_person_hand(hand)
-            stage.parts = figures, Things(stage), Mesh(stage, gun), Mesh(stage, hand), Horses(stage)
+            stage.parts = figures, Things(stage), Mesh(stage, gun), Mesh(stage, hand), Horses(stage), _own_gatling(stage)
             stage.sets = {}
-        self._figures, self._things, self._gun, self._hand, self._horses = stage.parts
+        self._figures, self._things, self._gun, self._hand, self._horses, _ = stage.parts
         self.enter(place)
         self._effects = Effects(stage, self._figures)
         self._time = self._shake = 0.0
+        self.has_thundered = False
         self.eye = Eye(Vector3(0, 1.6, 34), Vector3(0, 0, -1), 52)
         self.muzzle: Vector3 | None = None
         self.noon = 1.0
 
-    def enter(self, place: str, light: str = "") -> None:
+    def enter(self, place: str, light: str = "", look: str = "") -> None:
         """Another place; it is built when it is needed for the first time."""
         if place not in self.stage.sets:
             self.stage.sets[place] = SETS[place](self.stage)
         self.town, self.place = self.stage.sets[place], place
         if light:
-            self.light = LIGHTS[light]
+            self.light, self.mood = LIGHTS[light], light
+        self.look_of = look
+        if place == "ghost":
+            self.town.weather = look
 
     def show(self, event) -> None:
         self._effects.show(event, self.muzzle)
@@ -81,10 +88,55 @@ class World:
 
     def update(self, dt: float, own_dt: float | None = None) -> None:
         """The second time is that of the action, which may be slower."""
+        self.has_thundered = self.look_of == "storm" and self._flash_time(self._time) > self._flash_time(self._time + dt)
         self._time += dt
         self._shake *= math.exp(-8 * dt)
         self._effects.update(dt if own_dt is None else own_dt)
         self.town.update(dt, self.eye.place)
+
+    # --- weather and lamps ---
+
+    FLASHES = 2.3          # seconds between two flashes
+
+    def _flash_time(self, time: float) -> float:
+        return (time + 0.35 * math.sin(time * 0.9)) % self.FLASHES
+
+    @property
+    def flash(self) -> float:
+        """How bright the lightning is: it flickers, then fades."""
+        t = self._flash_time(self._time)
+        return max(math.exp(-t * 14), 0.95 * math.exp(-(t - 0.16) * 3.2) if t > 0.16 else 0.0)
+
+    @property
+    def _light_now(self) -> Light:
+        light = replace(self.light, ambient=self.light.ambient + 0.42 * self.town.inside(self.eye.place))        # lamps
+        if self.look_of == "storm":
+            f = self.flash
+            sky = tuple(tuple(round(c + (g - c) * 0.75 * f) for c, g in zip(color, (150, 160, 206))) for color in light.sky)
+            light = replace(light, sky=sky, ambient=light.ambient + 0.50 * f, color=tuple(c + 0.95 * f for c in light.color), fog=tuple(round(c + 50 * f) for c in light.fog))
+        elif self.look_of == "sand":
+            gust = 0.5 + 0.5 * math.sin(self._time * 1.15) * math.cos(self._time * 0.43)
+            light = replace(light, fog_range=(3.0, 17.0 + 13.0 * (1 - gust)))
+        return light
+
+    def _flames(self, people: list[Person], props: list, missiles) -> list[tuple[Vector3, float]]:
+        if self.mood not in DARK:
+            return []
+        flames = [(person.body.joints["right hand"] + Vector3(0, 0.55, 0), 6.5) for person in people if holds_torch(person)]
+        flames += [(place + Vector3(0, 1.2, 0), 9.0) for place in self.fires]
+        flames += getattr(self.town, "flames", [])
+        flames += [(missile.place, 5.0) for missile in missiles if missile.key == "dynamite"]
+        if self.mood != "night":
+            near = sorted((p for p in props if p.key in ("lantern", "chandelier") and not p.is_broken), key=lambda p: (p.place - self.eye.place).length_squared())
+            flames += [(p.middle, 7.5 if p.key == "lantern" else 14.0) for p in near]
+        return flames
+
+    fires: list[Vector3] = []          # houses that burn
+
+    def follow(self, people: list[Person], missiles, fires: list[Vector3]) -> None:
+        """What keeps smoking and burning."""
+        self.fires = fires
+        self._effects.follow(people, missiles, fires)
 
     def _gun_look(self, aim: tuple[float, float], age: float, loading: float, high: float) -> tuple:
         """Where the revolver is: age of the last shot, share of the reload, high: 1 drawn, 0 out of sight."""
@@ -118,24 +170,29 @@ class World:
             self._figures.draw()
         return self.stage.photo(draw, size, (222, 200, 156), Rect(0, 0, round(700 * size[0] / size[1]), 700))
 
-    def draw(self, people: list[Person], props: list, gun: tuple | None = None, drawn: bool = True) -> None:
+    def draw(self, people: list[Person], props: list, gun: tuple | None = None, drawn: bool = True, missiles=()) -> None:
         """gun: aim, age of the last shot, share of the reload, how far it is drawn; None hides it."""
         stage, eye = self.stage, self.eye
-        light = replace(self.light, ambient=self.light.ambient + 0.42 * self.town.inside(eye.place))        # lamps
+        light = self._light_now
         lamps = [p for p in props if p.key == "lamp" and not p.is_broken]
         self._figures.place(people, drawn, self.eye.place)
-        self._things.place(props, self._time)
+        self._things.place(props, self._time, missiles, people)
         self._horses.place([p.horse for p in people if p.horse and p.horse.alone < 5 and p.state not in (State.WAITS, State.GONE)])
         reach = 10.0 if eye.fov < 30 else 19.0
         centre = eye.place + eye.forward * min(reach * 0.8, 15)
         stage.cast_shadows(light, self._draw_shadows, centre, reach)
         stage.look(eye, light)
+        beam = (eye.place + eye.right * 0.25 - eye.up * 0.15, self.ray(*(gun[0] if gun else (0.0, 0.0))), 1.55) if self.look_of == "lamp" else None
+        stage.shine(beam, self._flames(people, props, missiles))
         stage.draw_sky(light, self._time)
         self.town.draw(self._time, self.noon)
         self._things.draw()
         self._horses.draw()
         self._figures.draw()
-        if gun:
+        stage.shine(None, self._flames(people, props, missiles))             # the lamp shines past the hand
+        if gun and self.look_of == "gatling":
+            self._draw_gatling(*gun)
+        elif gun:
             data = array("f", self._gun_look(*gun))
             self._gun.draw_at(data)
             self._hand.draw_at(data)
@@ -146,11 +203,43 @@ class World:
         stage.opaque()
         self._effects.draw(eye)
 
+    def _draw_gatling(self, aim: tuple[float, float], age: float, _: float, high: float) -> None:
+        """On its stand in front of the player; the barrels turn while it fires."""
+        eye = self.eye
+        self._spin = getattr(self, "_spin", 0.0) + 0.5 * math.exp(-age * 3)
+        kick = 0.02 * math.exp(-age * 40)
+        hold = eye.place + eye.forward * (0.62 - kick) - eye.up * (0.40 + 0.5 * (1 - high)) + eye.right * 0.03 * aim[0]
+        way = (eye.place + self.ray(*aim) * 16 - hold).normalize()
+        side = way.cross(UP).normalize()
+        up = side.cross(way)
+        self.muzzle = hold + way * 1.02 + up * 0.055
+        base, barrels = self.stage.parts[5]
+        base.draw_at(array("f", placed(hold, way, up, side)))
+        c, s = math.cos(self._spin), math.sin(self._spin)
+        barrels.draw_at(array("f", placed(hold, way, up * c + side * s, side * c - up * s)))
+
     def _draw_shadows(self) -> None:
         self.town.draw_shadow()
         self._things.draw_shadow()
         self._horses.draw_shadow()
         self._figures.draw_shadow()
+
+
+def _own_gatling(stage: Stage) -> tuple[Mesh, Mesh]:
+    """Along x. The barrels are apart, because they turn."""
+    base, barrels = MeshBuilder(), MeshBuilder()
+    steel, dark, brass = (124, 128, 142), (70, 74, 86), (208, 162, 74)
+    for i in range(6):
+        a = i * math.tau / 6
+        y, z = 0.055 * math.cos(a), 0.055 * math.sin(a)
+        barrels.cone((0.10, y, z), (1.0, y, z), 0.017, 0.016, steel, 0, 8)
+    for x in (0.16, 0.55, 0.94):
+        barrels.cone((x, 0, 0), (x + 0.03, 0, 0), 0.084, 0.084, brass, 0, 14)
+    base.cone((-0.18, 0, 0), (0.12, 0, 0), 0.10, 0.10, brass, 0, 14)
+    base.box((-0.04, 0.09, -0.028), (0.05, 0.15, 0.028), dark)
+    base.box((-0.05, -0.55, -0.05), (0.05, -0.08, 0.05), dark)
+    base.box((0.0, -0.10, -0.15), (0.06, 0.02, 0.15), dark)
+    return Mesh(stage, base), Mesh(stage, barrels)
 
 
 def _first_person_hand(m: MeshBuilder) -> None:

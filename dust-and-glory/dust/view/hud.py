@@ -6,7 +6,7 @@ import math
 import pygame
 from pygame import Rect, Surface, Vector3
 
-from ..game import BreakEvent, CueEvent, HitEvent, Phase, Shootout, State
+from ..game import STAGES, BreakEvent, CatchEvent, CueEvent, HitEvent, Phase, Shootout, State
 from ..icon import paint_star
 from ..ui import BLOOD, GOLD, INK, MUTED, draw_panel, draw_poster, draw_text, number, text_width, wrapped
 from .stage import Eye
@@ -65,6 +65,8 @@ class Hud:
             self._notes.append([0.0, Vector3(event.place) + Vector3(0, 0.35, 0), number(event.points) if event.points else "", event.note, color])
         elif isinstance(event, BreakEvent) and event.points:
             self._notes.append([0.0, event.prop.middle + Vector3(0, 0.4, 0), number(event.points), "+ 1 life" if event.prop.kind.gives else "", INK])
+        elif isinstance(event, CatchEvent):
+            self._notes.append([0.0, Vector3(event.place), number(event.points), event.note, GOLD])
         elif isinstance(event, CueEvent) and event.key == "life":
             self._life = 0.0
 
@@ -78,12 +80,15 @@ class Hud:
             note[0] += dt
         self._notes = [note for note in self._notes if note[0] < 1.1]
 
-    def draw(self, target: Surface, eye: Eye, aim: tuple[float, float] | None) -> None:
+    def draw(self, target: Surface, eye: Eye, aim: tuple[float, float] | None, scope: float = 0.0) -> None:
+        """scope: 1 while the player looks through one."""
         game = self._game
         if game.hurt < 0.6 and game.scene_at >= 0 and game.phase is not Phase.DONE:
             self._draw_pain(target, 1 - game.hurt / 0.6)
+        if scope > 0.5:
+            self._draw_scope(target)
         if game.phase is Phase.FIGHT:
-            self._draw_rings(target, eye)
+            self._draw_rings(target, eye, aim, scope > 0.5)
         for age, place, text, note, color in self._notes:
             x, y, depth = eye.project(place, target.get_size())
             if depth > 0:
@@ -103,26 +108,76 @@ class Hud:
             self._draw_poster(target, game.phase is Phase.RIDE)
         self._draw_state(target)
         if aim and game.phase in (Phase.FIGHT, Phase.RIDE):
-            if not game.gun.bullets and not game.gun.loading and math.sin(game.time * 14) > -0.4:
+            if game.gun.is_automatic:
+                if game.gun.is_hot:
+                    draw_poster(target, "Too hot!", (640, 560), 46, BLOOD)
+            elif not game.gun.bullets and not game.gun.loading and math.sin(game.time * 14) > -0.4:
                 draw_poster(target, "Reload!", (640, 560), 46, BLOOD)
-            draw_cross(target, aim, math.exp(-game.gun.age * 9), not game.gun.bullets)
+            if scope <= 0.5:
+                draw_cross(target, aim, math.exp(-game.gun.age * 9), not game.gun.bullets or game.gun.is_automatic and game.gun.is_hot)
 
-    def _draw_rings(self, target: Surface, eye: Eye) -> None:
+    HARD_TO_SEE = {"storm": 0.40, "sand": 0.40, "lamp": 0.50}       # there the rings help only later
+
+    def _draw_rings(self, target: Surface, eye: Eye, aim, is_scoped: bool) -> None:
         """Around everybody who aims; when it has closed, the shot falls."""
-        for person in self._game.people:
-            if person.state is not State.AIMS or person.is_friend or person.role.wanted and not person.shows_gun:
+        game, size = self._game, target.get_size()
+        hidden = self.HARD_TO_SEE.get(game.scene.look, 0.0)
+        for person in game.people:
+            if not person.is_target or person.is_smashed or person.is_sly and not person.shows_gun:
                 continue
-            joints = person.body.joints
-            x, y, depth = eye.project(joints["neck"].lerp(joints["hip"], 0.3), target.get_size())
-            if depth <= 0:
+            place, share = person.mark, person.share
+            x, y, depth = eye.project(place, size)
+            if depth <= 0 or is_scoped and math.hypot(x - 640, y - 360) > self.SCOPE:
+                if is_scoped:
+                    self._draw_arrow(target, (x - 640, y - 360) if depth > 0 else (640 - x, 360 - y), share)
                 continue
-            one = eye.project(joints["neck"], target.get_size())[1]
-            size, share = max(20, abs(one - y) * 2.3), person.share
-            radius, color = round(size * (2.1 - 1.25 * share)), ring_color(share)
-            if share > 0.75 and math.sin(self._game.time * 40) > 0.3:
-                color = (255, 240, 220)
-            pygame.draw.circle(target, DARK, (x, y), radius + 2, 8)
-            pygame.draw.circle(target, color, (x, y), radius, 4)
+            if share < hidden and not (game.scene.look == "lamp" and aim and math.hypot(x - aim[0], y - aim[1]) < 150):
+                continue
+            wide = 0.55 if person.role.how == "drive" else 0.58 * person.role.size
+            self._draw_ring(target, (x, y), abs(eye.project(place + eye.up * wide, size)[1] - y) * 1.35, share)
+        for missile in game.missiles:
+            x, y, depth = eye.project(missile.place, size)
+            if depth > 0.3:
+                self._draw_ring(target, (x, y), abs(eye.project(missile.place + eye.up * (missile.flight.size + 0.12), size)[1] - y) * 1.35, missile.share)
+
+    def _draw_ring(self, target: Surface, at, size: float, share: float) -> None:
+        radius, color = round(min(330, max(20, size)) * (2.1 - 1.25 * share)), ring_color(share)
+        if share > 0.75 and math.sin(self._game.time * 40) > 0.3:
+            color = (255, 240, 220)
+        pygame.draw.circle(target, DARK, at, radius + 2, 8)
+        pygame.draw.circle(target, color, at, radius, 4)
+
+    SCOPE = 318         # pixels: the radius of what can be seen through it
+
+    def _draw_scope(self, target: Surface) -> None:
+        if not hasattr(self, "_scope"):
+            self._scope = Surface(target.get_size(), pygame.SRCALPHA)
+            self._scope.fill((8, 6, 6, 255))
+            pygame.draw.circle(self._scope, (196, 150, 72, 255), (640, 360), self.SCOPE + 16)
+            pygame.draw.circle(self._scope, (30, 22, 18, 255), (640, 360), self.SCOPE + 8)
+            pygame.draw.circle(self._scope, (0, 0, 0, 0), (640, 360), self.SCOPE)
+            for a, b, w in (((640 - self.SCOPE, 360), (540, 360), 5), ((740, 360), (640 + self.SCOPE, 360), 5), ((640, 360 + self.SCOPE), (640, 460), 5), ((540, 360), (624, 360), 1), ((656, 360), (740, 360), 1), ((640, 376), (640, 460), 1), ((640, 260), (640, 344), 1)):
+                pygame.draw.line(self._scope, (20, 14, 12, 255), a, b, w)
+            pygame.draw.circle(self._scope, (220, 40, 30, 255), (640, 360), 3)
+        target.blit(self._scope, (0, 0))
+
+    def _draw_arrow(self, target: Surface, way, share: float) -> None:
+        """At the edge of the scope: there is somebody who aims."""
+        a = math.atan2(way[1], way[0])
+        c, s, r = math.cos(a), math.sin(a), self.SCOPE + 26
+        tip = 640 + c * (r + 34), 360 + s * (r + 34)
+        if not 90 < tip[1] < 640:
+            r = max(60.0, (min(max(tip[1], 90), 640) - 360) / s - 34)
+        points = [(640 + c * (r + x) - s * y, 360 + s * (r + x) + c * y) for x, y in ((34, 0), (0, -22), (9, 0), (0, 22))]
+        pygame.draw.polygon(target, ring_color(share), points)
+        pygame.draw.polygon(target, DARK, points, 3)
+
+    @staticmethod
+    def _draw_heat(target: Surface, gun) -> None:
+        rect = Rect(target.get_width() - 254, target.get_height() - 62, 220, 22)
+        draw_panel(target, rect.inflate(12, 12), 210)
+        pygame.draw.rect(target, BLOOD if gun.is_hot else ring_color(min(1.0, gun.heat)), (rect.x, rect.y, round(rect.w * min(1.0, gun.heat)), rect.h), border_radius=4)
+        draw_text(target, "Heat", (rect.x - 14, rect.centery), 20, INK, "midright")
 
     def _draw_pain(self, target: Surface, share: float) -> None:
         shade = Surface(target.get_size(), pygame.SRCALPHA)
@@ -136,7 +191,7 @@ class Hud:
         t, long = game.phase_time, max(3.0, game._ride.seconds)
         fade = min(1.0, t / 0.35, max(0.0, (long - t) / 0.4))
         if fade > 0:
-            draw_poster(target, f"Chapter {game.chapter.number}, part {game.scene_at + 1} of {len(game.scenes)}", (640, 566), 24, INK, opacity=fade)
+            draw_poster(target, f"Chapter {game.chapter.number}    Stage {game.stage} of {STAGES}", (640, 566), 24, INK, opacity=fade)
             draw_poster(target, game.scene.title, (640, 608), 48, GOLD, opacity=fade)
             if game.scene.hint and not game.scene.goal and fade == 1:
                 self._draw_note(target, game.scene.hint, 104, 780 if self.poster else 640)
@@ -192,6 +247,9 @@ class Hud:
             alive = i < game.lives
             paint_star(target, (target.get_width() - 40 - i * 42, 50), 16 * grown, GOLD if alive else (84, 66, 54), DARK)
         gun, right, y = game.gun, target.get_width() - 34, target.get_height() - 34
+        if gun.is_automatic:
+            self._draw_heat(target, gun)
+            return
         load = 1 - gun.loading / gun.RELOAD if gun.loading > 0 else 1.0
         for i in range(gun.ROOM):
             has = i < gun.bullets if not gun.loading else i < load * gun.ROOM

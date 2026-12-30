@@ -27,7 +27,7 @@ SOLID = ("""#version 330
 uniform mat4 view; uniform vec3 sun; uniform float ambient; uniform vec3 light_color;
 in vec3 in_position; in vec3 in_normal; in vec3 in_color; in vec2 in_look;
 in vec3 i_forward; in vec3 i_up; in vec3 i_right; in vec3 i_place; in vec4 i_tint;
-out vec3 color; out vec3 lit; out vec3 place; out float alpha; out vec3 facing;
+out vec3 color; out vec3 lit; out vec3 place; out float alpha; out vec3 facing; out vec3 plain;
 void main() {
     place = i_place + in_position.x * i_forward + in_position.y * i_up + in_position.z * i_right;
     vec3 normal = normalize(in_normal.x * normalize(i_forward) + in_normal.y * normalize(i_up) + in_normal.z * normalize(i_right));
@@ -36,11 +36,28 @@ void main() {
     color = base * mix(vec3(shade), vec3(1.0), in_look.y);
     lit = base * (1.06 - ambient) * max(dot(normal, sun), 0.0) * light_color * (1.0 - in_look.y);
     facing = normal;
+    plain = base * (1.0 - in_look.y);
     alpha = i_tint.a;
     gl_Position = view * vec4(place, 1.0);
 }""", "#version 330\n" + FOG + """
 uniform sampler2DShadow shadows; uniform mat4 light; uniform vec3 sun;
-in vec3 color; in vec3 lit; in vec3 place; in float alpha; in vec3 facing; out vec4 pixel;
+in vec3 color; in vec3 lit; in vec3 place; in float alpha; in vec3 facing; in vec3 plain; out vec4 pixel;
+uniform vec4 beam_place; uniform vec3 beam_way;            // a lamp that shines where the player aims; w is how bright
+uniform vec4 flames[8]; uniform int flame_count;           // small lights all around; w is how far they reach
+vec3 lamps() {
+    vec3 sum = vec3(0.0);
+    if (beam_place.w > 0.0) {
+        vec3 to = place - beam_place.xyz; float far = length(to); to /= far;
+        float ring = smoothstep(0.955, 0.985, dot(to, beam_way)) + 0.10 * smoothstep(0.80, 0.97, dot(to, beam_way));
+        sum += beam_place.w * ring * (0.35 + 0.65 * max(dot(facing, -to), 0.0)) / (1.0 + far * far * 0.0045) * vec3(1.0, 0.92, 0.74);
+    }
+    for (int i = 0; i < flame_count; i++) {
+        vec3 to = flames[i].xyz - place; float far = length(to);
+        float near = max(0.0, 1.0 - far / flames[i].w);
+        sum += near * near * (0.35 + 0.65 * max(dot(facing, to / far), 0.0)) * vec3(1.15, 0.72, 0.36);
+    }
+    return sum;
+}
 float sunny() {
     vec3 at = (light * vec4(place + facing * 0.035 + sun * 0.01, 1.0)).xyz * 0.5 + 0.5;
     if (any(lessThan(at, vec3(0.0))) || any(greaterThan(at, vec3(1.0)))) return 1.0;
@@ -49,7 +66,7 @@ float sunny() {
         sum += texture(shadows, vec3(at.xy + vec2(x, y) / textureSize(shadows, 0) * 0.9, at.z - 0.0004));
     return sum / 9.0;
 }
-void main() { pixel = vec4(with_fog(color + lit * sunny(), place), alpha); }""")
+void main() { pixel = vec4(with_fog(color + lit * sunny() + plain * lamps(), place), alpha); }""")
 
 PICTURE = ("""#version 330
 uniform mat4 view; uniform vec3 corner; uniform vec3 across; uniform vec3 upward;
@@ -353,7 +370,16 @@ class Stage:
         self.solid["sun"] = tuple(Vector3(light.sun).normalize())
         self.solid["ambient"], self.solid["light_color"] = light.ambient, light.color
         self._shadow_map.use(1)
+        self.shine(None, ())
         self.opaque()
+
+    def shine(self, beam: tuple[Vector3, Vector3, float] | None, flames: Iterable[tuple[Vector3, float]]) -> None:
+        """Lamps for everything that is drawn next: one that points somewhere, and up to eight flames."""
+        self.solid["beam_place"] = (*beam[0], beam[2]) if beam else (0.0, 0.0, 0.0, 0.0)
+        self.solid["beam_way"] = tuple(beam[1]) if beam else (0.0, 0.0, -1.0)
+        near = [(*place, reach) for place, reach in flames][:8]
+        self.solid["flame_count"] = len(near)
+        self.solid["flames"] = near + [(0.0, 0.0, 0.0, 1.0)] * (8 - len(near))
 
     def draw_sky(self, light: Light, time: float) -> None:
         eye, sky = self._eye, self._sky

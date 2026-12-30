@@ -31,6 +31,7 @@ class Entry:
 
 class ScoreBook:
     ROWS, KEPT = 10, 50
+    FIRST_FIVE = "redwater", "train", "bounty", "prison", "duels"
 
     def __init__(self, path: Path | None = None) -> None:
         """Without a path, nothing is written."""
@@ -48,7 +49,12 @@ class ScoreBook:
         """Older files have "mission" for the chapter, or nothing: then there was only Redwater."""
         self.entries = sorted((Entry(str(e["name"]), int(e["points"]), int(e["accuracy"]), int(e["skill"]), str(e.get("chapter", e.get("mission", "redwater")))) for e in data["entries"]), key=lambda e: -e.points)
         self.name = str(data["name"])
-        self.reached = max([int(data.get("reached", 1)), *(c.number for c in CHAPTERS for e in self.entries if e.chapter in (c.key, "end"))])
+        keys = [c.key for c in CHAPTERS]
+        if data.get("at") in keys:
+            before = keys.index(data["at"]) + 1
+        else:              # a number, from the time when there were five chapters
+            before = keys.index(self.FIRST_FIVE[max(1, min(5, int(data.get("reached", 1)))) - 1]) + 1
+        self.reached = max([before, *(c.number for c in CHAPTERS for e in self.entries if e.chapter in (c.key, "end"))])
 
     @property
     def best(self) -> list[Entry]:
@@ -81,7 +87,7 @@ class ScoreBook:
                 self._path.replace(self._path.with_name(f"{self._path.stem}-old.json"))
                 self._is_strange = False
             fresh = self._path.with_suffix(".new")
-            fresh.write_text(json.dumps({"name": self.name, "reached": self.reached, "entries": [asdict(e) for e in self.entries]}, indent=1), "utf8")
+            fresh.write_text(json.dumps({"name": self.name, "at": CHAPTERS[self.reached - 1].key, "entries": [asdict(e) for e in self.entries]}, indent=1), "utf8")
             fresh.replace(self._path)
         except OSError:
             pass    # a read-only folder; the list counts until the game is closed

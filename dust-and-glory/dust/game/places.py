@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from pygame import Vector3
 
+from . import far_places as far
 from . import town
 from .props import Prop, furnish
 from .space import Box
@@ -98,4 +99,9 @@ PRISON = Place("prison", _prison_solids(), _jail, sound="night")
 DESERT = Place("desert", (Box((-1.3, 0.7, -2.4), (1.3, 0.95, 1.4)), Box((-1.3, 0.95, 1.3), (1.3, 1.35, 1.4))),
                lambda: [Prop("crate", -0.95, 0.95, 0.75), Prop("barrel", 1.0, 0.95, 0.8)], 13.0, 1.5, "hooves")
 TOWN = Place("town", tuple(town.SOLIDS), furnish)
-PLACES = {place.key: place for place in (TOWN, TRAIN, PRISON, DESERT)}
+MINE = Place("mine", far.MINE_SOLIDS, far.mine, sound="cave")
+SHAFT = Place("shaft", far.SHAFT_SOLIDS, list, 15.0, 1.3, "cart")
+RIVER = Place("river", far.RIVER_SOLIDS, far.river, 5.0, 0.0, "water")
+GHOST = Place("ghost", far.GHOST_SOLIDS, far.ghost, sound="wind")
+SIEGE = Place("siege", TOWN.solids, far.siege, sound="night")
+PLACES = {place.key: place for place in (TOWN, TRAIN, PRISON, DESERT, MINE, SHAFT, RIVER, GHOST, SIEGE)}

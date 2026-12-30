@@ -4,6 +4,9 @@ from __future__ import annotations
 import math
 from array import array
 
+from pygame import Vector3
+
+from ..game.people import Person, State
 from ..game.props import Prop
 from .mesh import MeshBuilder
 from .stage import Mesh, Stage, placed
@@ -185,18 +188,129 @@ def _gold(m: MeshBuilder) -> None:
     m.cone((0, 0.12, 0.17), (0, 0.12, 0.205), 0.09, 0.09, (255, 210, 84), 0, 12, 0.4)
 
 
-MAKERS = dict(lamp=_lamp, gate=_gate, gatling=_gatling, gold=_gold, bell=_melon, bench=_crate, barrel=_barrel, crate=_crate, trough=_trough, wagon=_wagon, hay=_hay, table=_table, flipped=_flipped, piano=_piano, bottle=_bottle, lantern=_lantern, tnt=_tnt, chandelier=_chandelier, horseshoe=_horseshoe, melon=_melon)
+def _grave(m: MeshBuilder) -> None:
+    """The thin side is along z; a turn brings it to the player."""
+    m.box((-0.40, 0, -0.09), (0.40, 0.72, 0.09), (136, 134, 142))
+    m.cone((0, 0.66, -0.09), (0, 0.66, 0.09), 0.40, 0.40, (136, 134, 142), 0, 14)
+    m.box((-0.05, 0.42, 0.08), (0.05, 0.92, 0.11), (92, 90, 98))
+    m.box((-0.17, 0.68, 0.08), (0.17, 0.77, 0.11), (92, 90, 98))
+    m.box((-0.52, 0, -0.18), (0.52, 0.10, 0.18), (108, 104, 108))
+
+
+def _mirror(m: MeshBuilder) -> None:
+    m.box((-0.70, 0.10, -0.03), (0.70, 2.42, 0.0), (74, 96, 126), 0, 0.25)
+    for a, b in (((-0.80, 0, -0.06), (-0.66, 2.5, 0.07)), ((0.66, 0, -0.06), (0.80, 2.5, 0.07)), ((-0.80, 0, -0.06), (0.80, 0.14, 0.07)), ((-0.80, 2.36, -0.06), (0.80, 2.52, 0.07))):
+        m.box(a, b, (216, 172, 76))
+    for x in (-0.73, 0.73):
+        m.blob((x, 2.56, 0), 0.10, (232, 192, 96))
+    for i in range(3):
+        m.prism([(-0.5 + i * 0.4, 0.3, 0.002), (-0.38 + i * 0.4, 0.3, 0.002), (0.02 + i * 0.3, 2.2, 0.002)], [(-0.5 + i * 0.4, 0.3, 0.004), (-0.38 + i * 0.4, 0.3, 0.004), (0.02 + i * 0.3, 2.2, 0.004)], (112, 138, 168), 0, 0.3)
+
+
+def _cannon(m: MeshBuilder) -> None:
+    """The muzzle points along z."""
+    m.cone((0, 0.80, -0.55), (0, 0.92, 1.25), 0.21, 0.15, (62, 62, 72), 0, 14)
+    m.cone((0, 0.915, 1.16), (0, 0.93, 1.32), 0.19, 0.19, (206, 160, 72), 0, 14)
+    m.cone((0, 0.80, -0.5), (0, 0.81, -0.36), 0.25, 0.25, (206, 160, 72), 0, 14)
+    m.blob((0, 0.79, -0.66), 0.10, (62, 62, 72))
+    m.box((-0.24, 0.42, -0.75), (0.24, 0.66, 0.5), WOOD_DARK)
+    for x in (-0.42, 0.42):
+        _wheel(m, x, 0.1, 0.44)
+    m.cone((-0.42, 0.44, 0.1), (0.42, 0.44, 0.1), 0.06, 0.06, IRON, 0, 6)
+
+
+def _dynamite(m: MeshBuilder) -> None:
+    for x, z in ((-0.035, 0), (0.035, 0), (0, 0.055)):
+        m.cone((x, -0.14, z), (x, 0.14, z), 0.034, 0.034, RED, 0, 8, 0.2)
+    m.cone((0, -0.02, 0.018), (0, 0.03, 0.018), 0.078, 0.078, (236, 220, 180), 0, 9)
+    m.cone((0, 0.14, 0.018), (0.05, 0.25, 0.02), 0.008, 0.008, (236, 226, 200), 0, 4)
+    m.blob((0.05, 0.26, 0.02), 0.035, (255, 236, 150), 0, 1)
+
+
+def _ball(m: MeshBuilder) -> None:
+    m.blob((0, 0, 0), 0.20, (64, 64, 76), 0, 0.12, 2)
+
+
+def _rock(m: MeshBuilder) -> None:
+    m.blob((0, 0, 0), 0.40, (150, 130, 116), 0, 0.1, 0)
+    m.blob((0.16, 0.12, 0.1), 0.28, (134, 116, 104), 0, 0.1, 0)
+
+
+def _switch(m: MeshBuilder) -> None:
+    """An iron plate with an arrow, hanging over the tracks."""
+    m.cone((0, 0.34, 0), (0, 2.0, 0), 0.025, 0.025, IRON, 0, 5)
+    m.cone((0, 0, -0.03), (0, 0, 0.03), 0.42, 0.42, (236, 232, 218), 0, 20, 0.35)
+    m.cone((0, 0, 0.03), (0, 0, 0.045), 0.36, 0.36, RED, 0, 20, 0.45)
+    m.box((-0.20, -0.05, 0.045), (0.08, 0.05, 0.06), (255, 250, 236), 0, 0.6)
+    m.prism([(0.04, -0.15, 0.045), (0.04, 0.15, 0.045), (0.25, 0, 0.045)], [(0.04, -0.15, 0.06), (0.04, 0.15, 0.06), (0.25, 0, 0.06)], (255, 250, 236), 0, 0.6)
+
+
+def _torch(m: MeshBuilder) -> None:
+    """As a hand holds it."""
+    m.cone((0, -0.05, 0), (0.46, -0.05, 0), 0.022, 0.030, WOOD_DARK, 0, 6)
+    m.cone((0.40, -0.05, 0), (0.56, -0.05, 0), 0.052, 0.058, (90, 66, 50), 0, 7)
+
+
+def _drill(m: MeshBuilder) -> None:
+    """A steam engine on wheels; its front is at z 1.1."""
+    brass, dark = (206, 160, 72), (70, 68, 78)
+    m.cone((0, 1.15, -1.7), (0, 1.15, 0.95), 0.98, 0.98, (112, 74, 60), 0, 18)
+    for z in (-1.5, -0.6, 0.3, 0.9):
+        m.cone((0, 1.15, z), (0, 1.15, z + 0.12), 1.02, 1.02, brass, 0, 18)
+    m.box((-1.30, 0.32, 0.85), (1.30, 2.0, 1.08), dark)
+    m.box((-1.36, 0.28, 0.98), (1.36, 0.42, 1.12), brass)
+    m.box((-1.36, 1.92, 0.98), (1.36, 2.04, 1.12), brass)
+    m.cone((0, 2.0, 0.62), (0, 3.2, 0.62), 0.16, 0.13, dark, 0, 10)
+    m.cone((0, 3.2, 0.62), (0, 3.45, 0.62), 0.14, 0.26, dark, 0, 10)
+    for x in (-1.15, 1.15):
+        for z in (-1.2, 0.1):
+            m.cone((x - 0.12, 0.45, z), (x + 0.12, 0.45, z), 0.45, 0.45, dark, 0, 14)
+            m.cone((x - 0.14, 0.45, z), (x + 0.14, 0.45, z), 0.14, 0.14, brass, 0, 8)
+    for x in (-1.15, -0.6, 0.6, 1.15):
+        for y in (0.5, 0.95, 1.55, 1.85):
+            m.blob((x, y, 1.09), 0.035, brass, detail=0)
+
+
+def _bit(m: MeshBuilder) -> None:
+    """Turns around z."""
+    steel = (168, 170, 184)
+    m.cone((0, 0, 0), (0, 0, 1.55), 0.66, 0.02, steel, 0, 12)
+    for i in range(34):
+        a, t = i * 0.55, i / 34
+        w = 0.72 * (1 - t)
+        m.blob((math.cos(a) * w, math.sin(a) * w, t * 1.5), 0.13 * (1 - t) + 0.03, (232, 190, 96), detail=0)
+    m.cone((0, 0, -0.15), (0, 0, 0.05), 0.78, 0.74, IRON, 0, 14)
+
+
+def _valve(m: MeshBuilder) -> None:
+    n = 10
+    for i in range(n):
+        a, b = i * math.tau / n, (i + 1) * math.tau / n
+        m.cone((0.19 * math.cos(a), 0.19 * math.sin(a), 0.06), (0.19 * math.cos(b), 0.19 * math.sin(b), 0.06), 0.035, 0.035, (255, 255, 255), 1, 5, 0.3)
+        if i % 2 == 0:
+            m.cone((0, 0, 0.06), (0.18 * math.cos(a), 0.18 * math.sin(a), 0.06), 0.02, 0.02, (255, 255, 255), 1, 4, 0.3)
+    m.cone((0, 0, -0.08), (0, 0, 0.10), 0.055, 0.055, (255, 255, 255), 1, 8, 0.3)
+
+
+EXTRA = dict(dynamite=_dynamite, ball=_ball, rock=_rock, switch=_switch, torch=_torch, drill=_drill, bit=_bit, valve=_valve, hot=None)
+MAKERS = dict(grave=_grave, mirror=_mirror, cannon=_cannon, lamp=_lamp, gate=_gate, gatling=_gatling, gold=_gold, bell=_melon, bench=_crate, barrel=_barrel, crate=_crate, trough=_trough, wagon=_wagon, hay=_hay, table=_table, flipped=_flipped, piano=_piano, bottle=_bottle, lantern=_lantern, tnt=_tnt, chandelier=_chandelier, horseshoe=_horseshoe, melon=_melon)
+
+
+def holds_torch(person: Person) -> bool:
+    return person.role.how == "torch" and person.state is State.COMES
 
 
 class Things:
     def __init__(self, stage: Stage) -> None:
         self._meshes = {}
-        for key, make in MAKERS.items():
+        def glows(m: MeshBuilder) -> None:
+            m.blob((0, 0, 0.05), 0.20, (255, 70, 40), 0, 1)
+        for key, make in {**MAKERS, **EXTRA, "hot": glows}.items():
             builder = MeshBuilder()
             make(builder)
             self._meshes[key] = Mesh(stage, builder)
 
-    def place(self, props: list[Prop], time: float) -> None:
+    def place(self, props: list[Prop], time: float, missiles=(), people=()) -> None:
         data = {key: array("f") for key in self._meshes}
         for prop in props:
             if prop.is_broken:
@@ -208,8 +322,34 @@ class Things:
                 t = 0.03 * math.sin(time * 1.1)
                 up, forward = (math.sin(t), math.cos(t), 0), (math.cos(t), -math.sin(t), 0)
             data[prop.key].extend(placed(prop.place, forward, up, right))
+        for missile in missiles:
+            a, b = math.radians(missile.tilt), math.radians(missile.turn)
+            c, s, d, e = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
+            turned = {"switch": ((1 if missile.place.x > 0 else -1, 0, 0), (0, 1, 0), (0, 0, 1))}.get(missile.key, ((d, 0, -e), (e * s, c, d * s), (e * c, -s, d * c)))
+            data[missile.key].extend(placed(missile.place, *turned))
+        for person in people:
+            if holds_torch(person):
+                data["torch"].extend(placed(person.body.joints["right hand"], (0, 1, 0), (-1, 0, 0), (0, 0, 1)))
+            elif person.role.throws == "dynamite" and person.state in (State.COMES, State.AIMS):
+                data["dynamite"].extend(placed(person.body.joints["right hand"] + Vector3(0, 0.05, 0)))
+            if person.role.how == "drive" and person.is_danger:
+                self._machine(data, person, time)
         for key, mesh in self._meshes.items():
             mesh.place(data[key])
+
+    @staticmethod
+    def _machine(data: dict, person, time: float) -> None:
+        at = person.place + Vector3(0, 0.015 * math.sin(time * 40), 0)
+        data["drill"].extend(placed(at))
+        c, s = math.cos(time * 9), math.sin(time * 9)
+        data["bit"].extend(placed(at + Vector3(0, 1.15, 1.15), (c, s, 0), (-s, c, 0), (0, 0, 1)))
+        for spot in person.VALVES:
+            place = at + Vector3(spot)
+            is_open = (person.valve - person.place - Vector3(spot)).length() < 0.01
+            big = 1.0 + 0.12 * math.sin(time * 12) if is_open else 0.8
+            data["valve"].extend(placed(place, (big, 0, 0), (0, big, 0), (0, 0, 1), (255, 236, 160) if is_open else (110, 84, 60)))
+            if is_open:
+                data["hot"].extend(placed(place))
 
     def draw(self) -> None:
         for mesh in self._meshes.values():

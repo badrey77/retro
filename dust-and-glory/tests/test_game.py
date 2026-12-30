@@ -63,7 +63,11 @@ def play(skill: int, reaction: float, miss: float, seed: int, chapter=REDWATER) 
             continue
         if not game.gun.bullets:
             game.reload()
-        foes = [p for p in game.people if not p.is_friend and p.state in (State.AIMS, State.SHOT)]
+        if game.missiles and game.missiles[0].share > 0.25 and wait <= 0:
+            spot = game.missiles[0].place + Vector3(random.gauss(0, miss), random.gauss(0, miss), 0)
+            game.fire(game.view.place, (spot - game.view.place).normalize())
+            wait = reaction
+        foes = [p for p in game.people if p.is_target and not p.role.glass or not p.is_friend and p.state is State.SHOT and not p.is_rushing]
         for p in foes:
             seen.setdefault((id(p), p.shots), game.time)
         foes = sorted((p for p in foes if game.time - seen[id(p), p.shots] > reaction), key=lambda p: -p.share)
@@ -75,10 +79,12 @@ def play(skill: int, reaction: float, miss: float, seed: int, chapter=REDWATER) 
         elif foes and wait <= 0:
             joints = foes[0].body.joints
             spots = visible_spots(game, foes[0]) or [joints["neck"]]
+            if foes[0].role.how == "drive":
+                spots = [foes[0].mark]
             spot = (joints["neck"].lerp(joints["hip"], 0.35) if random.random() > 0.2 else joints["head"])
             spot = min(spots, key=spot.distance_to) + Vector3(random.gauss(0, miss), random.gauss(0, miss), 0)
             game.fire(game.view.place, (spot - game.view.place).normalize())
-            wait = reaction
+            wait = reaction if not game.gun.is_automatic else 0.0
     return game
 
 
@@ -97,7 +103,7 @@ class StageTest(unittest.TestCase):
     def test_rides_are_smooth_and_joined(self):
         for chapter in JOURNEYS:
             for before, after in zip(chapter.scenes, chapter.scenes[1:]):
-                if before.place == after.place and not chapter.posters:     # between two bounties there is a cut
+                if (before.place, before.light) == (after.place, after.light) and not chapter.posters:     # between two bounties, or when time has passed, there is a cut
                     a, b = before.ride[-1], after.ride[0]
                     self.assertEqual((a.place, a.at, a.fov), (b.place, b.at, b.fov))
         for scene in (s for m in JOURNEYS for s in m.scenes):
@@ -117,8 +123,12 @@ class StageTest(unittest.TestCase):
             for _ in range(int(14 / DT)):
                 for p in game.people:
                     p.update(DT, game.view.place)
-                if person.state is State.AIMS and person.time > 0.4:
-                    best = max(best, len(visible_spots(game, person)))
+                if person.state is State.AIMS and person.time > 0.4 or person.is_rushing and person.is_target and person.share > 0.35:
+                    if person.role.how == "drive":             # only the valve counts
+                        found = game._meets(game.view.place, (person.mark - game.view.place).normalize())
+                        best = 5 if found and found[1] is person else best
+                    else:
+                        best = max(best, len(visible_spots(game, person)))
                     view = game.view
                     way = person.body.joints["neck"] - view.place
                     right = view.way.cross(Vector3(0, 1, 0)).normalize()
@@ -229,7 +239,7 @@ class LevelTest(unittest.TestCase):
 
 class ChapterTest(unittest.TestCase):
     def test_a_good_player_gets_through_all(self):
-        for key in ("train", "prison", "bounty"):
+        for key in ("train", "prison", "bounty", "mine", "river", "ghost", "siege"):
             for seed in range(3):
                 game = play(1, 0.6, 0.12, seed, begin(key, Random(seed)))
                 self.assertIs(game.phase, Phase.DONE, f"{key} {seed}: {game.scene_at}, {game.wave_at}")
@@ -298,6 +308,145 @@ class ChapterTest(unittest.TestCase):
             if game.state == "draw":
                 game.fire(1)
         self.assertEqual(game.wins, [0, 3])
+
+
+class NewRulesTest(unittest.TestCase):
+    """What only the later chapters have."""
+
+    def wave(self, key, scene, wave):
+        return at_scene(scene, wave, chapter=begin(key))
+
+    def run_until(self, game, done, seconds=30):
+        for _ in range(int(seconds / DT)):
+            if done():
+                return
+            game.update(DT)
+        self.fail("nothing happened")
+
+    def test_thirty_stages(self):
+        from dust.game import STAGES
+        self.assertEqual(STAGES, 30)
+        numbers = [c.first + i for c in CHAPTERS for i in range(c.stages)]
+        self.assertEqual(numbers, list(range(1, 31)))
+
+    def test_dynamite_is_shot_in_the_air_or_hurts(self):
+        for is_shot in (True, False):
+            game = self.wave("river", 0, 0)
+            game.people = game.people[:1]
+            self.run_until(game, lambda: game.missiles)
+            lives, thrower = game.lives, game.people[0]
+            if is_shot:
+                game.update(DT)
+                game.fire(game.view.place, (game.missiles[0].place - game.view.place).normalize())
+                self.assertFalse(game.missiles)
+                self.assertFalse(thrower.is_danger)          # it was still close to its owner
+            else:
+                self.run_until(game, lambda: not game.missiles, 5)
+            self.assertEqual(game.lives, lives - (not is_shot))
+
+    def test_what_comes_flying_stays_in_the_picture(self):
+        for chapter in JOURNEYS:
+            for s, scene in enumerate(chapter.scenes):
+                for w, wave in enumerate(scene.waves):
+                    game = at_scene(s, w, chapter=chapter)
+                    game.people = [p for p in game.people if p.role.throws]
+                    view = game.view
+                    right = view.way.cross(Vector3(0, 1, 0)).normalize()
+                    up, high = right.cross(view.way), math.tan(math.radians(view.fov / 2))
+                    for _ in range(int(9 / DT) if scene.hazards or game.people else 0):
+                        game.lives = 9
+                        game.update(DT)
+                        for missile in game.missiles:
+                            if missile.share < 0.75:
+                                way = missile.place - view.place
+                                deep = way.dot(view.way)
+                                self.assertLess(abs(way.dot(right) / deep / high * 9 / 16), 0.95, f"{scene.title} {w} {missile.key} {missile.share}")
+                                self.assertLess(abs(way.dot(up) / deep / high), 0.95, f"{scene.title} {w} {missile.key} {missile.share}")
+
+    def test_switches_have_to_be_shot(self):
+        game = self.wave("mine", 1, 0)
+        game.people = []
+        lives = game.lives
+        self.run_until(game, lambda: game.missiles)
+        game.fire(game.view.place, (game.missiles[0].place - game.view.place).normalize())
+        self.assertFalse(game.missiles)
+        game = self.wave("mine", 1, 0)
+        game.people = []
+        self.run_until(game, lambda: game.lives < lives)
+
+    def test_drill_comes_and_is_thrown_back(self):
+        game = self.wave("mine", 3, 1)
+        otto = game.people[0]
+        game.people = [otto]
+        self.run_until(game, lambda: otto.place.z > -20)
+        valve, before = otto.valve, Vector3(otto.place)
+        game.fire(game.view.place, (otto.body.joints["head"] - game.view.place).normalize())
+        self.assertEqual(otto.health, 7)                     # iron, and nobody hits the man
+        game.gun.wait = 0
+        game.fire(game.view.place, (valve - game.view.place).normalize())
+        self.assertEqual(otto.health, 6)
+        self.assertNotEqual(otto.valve - otto.place, valve - before)
+        for _ in range(20):
+            game.update(DT)
+        self.assertLess(otto.place.z, before.z - 3)
+        lives = game.lives
+        self.run_until(game, lambda: game.lives < lives)
+        self.run_until(game, lambda: otto.place.z < -10)
+        while otto.is_danger:
+            game.gun.wait, game.gun.bullets = 0, 6
+            game.fire(game.view.place, (otto.valve - game.view.place).normalize())
+            game.update(DT)
+
+    def test_a_ghost_loses_the_sheet_first(self):
+        game = self.wave("ghost", 1, 0)
+        ghost = game.people[0]
+        self.run_until(game, lambda: ghost.state is State.AIMS and ghost.time > 0.4)
+        self.assertEqual(ghost.outfit, "ghost")
+        shoot_at(game, ghost, ghost.body.joints["head"])
+        self.assertTrue(ghost.is_danger)
+        self.assertNotEqual(ghost.outfit, "ghost")
+
+    def test_only_the_real_one_bleeds(self):
+        game = self.wave("ghost", 2, 1)
+        real = game.boss
+        self.run_until(game, lambda: real.state is State.AIMS and real.time > 0.5)
+        images = [p for p in game.people if p.role.glass and p.state is State.AIMS]
+        self.assertEqual(len(images), 4)
+        side = lambda p: (p.body.joints["right hand"] - p.body.joints["neck"]).dot(p.way.cross(Vector3(0, 1, 0)))
+        self.assertGreater(side(real), 0)
+        for image in images:
+            self.assertEqual(image.share, real.share)
+            self.assertLess(side(image), 0)
+        points = game.points
+        shoot_at(game, images[0], images[0].mark)
+        self.assertEqual((real.health, game.points, images[0].is_smashed), (6, points, True))
+        game.gun.wait = 0
+        shoot_at(game, real, real.mark)
+        self.assertEqual(real.health, 5)
+
+    def test_torch_must_not_arrive(self):
+        game = self.wave("siege", 0, 0)
+        lives = game.lives
+        self.run_until(game, lambda: game.fires)
+        self.assertEqual(game.lives, lives - 1)
+        game = self.wave("siege", 0, 0)
+        self.run_until(game, lambda: game.people[0].is_target and game.people[0].share > 0.5)
+        shoot_at(game, game.people[0], game.people[0].mark)
+        self.assertFalse(game.people[0].is_danger)
+
+    def test_gatling_gets_hot_and_cools_down(self):
+        game = self.wave("siege", 2, 0)
+        game.people, gun = game.people[-1:], game.gun
+        self.run_until(game, lambda: gun.is_hot or game.fire(game.view.place, Vector3(0, 1, 0)), 6)
+        self.assertEqual(game.tally.shots, 0)                # nobody counts them
+        self.assertIsNone(gun.fire())
+        while gun.is_hot:
+            gun.update(DT)
+        self.assertTrue(gun.fire())
+
+    def test_guns_change_with_the_stage(self):
+        kinds = [type(self.wave("siege", i, 0).gun).__name__ for i in range(3)]
+        self.assertEqual(kinds, ["Revolver", "Rifle", "Gatling"])
 
 
 class DuelTest(unittest.TestCase):
@@ -383,7 +532,14 @@ class ScoreTest(unittest.TestCase):
             book.reach(3)
             book.submit(90000, 50, 1, "end")
             book = ScoreBook(path)
-            self.assertEqual((book.reached, len(book.entries)), (5, 3))
+            self.assertEqual((book.reached, len(book.entries)), (9, 3))
+            for number, key in enumerate(("redwater", "train", "bounty", "prison", "duels"), 1):       # when there were five
+                path.write_text('{"name":"TOM","reached":%d,"entries":[]}' % number, "utf8")
+                self.assertEqual(CHAPTERS[ScoreBook(path).reached - 1].key, key)
+            book.reach(9)
+            book = ScoreBook(path)
+            book.sign(book.submit(100, 50, 1), "TOM")
+            self.assertEqual(ScoreBook(path).reached, 9)
 
     def test_strange_file_is_not_lost(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -548,8 +704,8 @@ class AppTest(unittest.TestCase):
             if isinstance(scene, PlayScene):
                 if game.phase is Phase.FIGHT and n % 20 == 0:
                     for p in game.people:
-                        if p.is_danger and p.state is State.AIMS:
-                            p.fall(Vector3(0, 0, -1))
+                        if p.is_danger and p.is_target:
+                            p.fall(Vector3(0, 0, -1)) if p.role.how != "drive" else p.enter(State.GONE)
                     for p in game.props:
                         if p.key == "gate" and game.needs_blast:
                             p.is_broken = True
@@ -573,11 +729,11 @@ class AppTest(unittest.TestCase):
             points = game.points
         result = self.app.scenes.current
         self.app.tick(DT)
-        self.assertEqual((told, len(duels), result.is_won), ([1, 2, 3, 4, 5], 6, True))
-        self.assertEqual(places, {"town", "train", "prison", "desert"})
+        self.assertEqual((told, len(duels), result.is_won), (list(range(1, 10)), 6, True))
+        self.assertEqual(places, {"town", "train", "prison", "desert", "mine", "shaft", "river", "ghost", "siege"})
         self.assertEqual((result.entry.chapter, result.entry.points), ("end", points))
         self.assertAlmostEqual(result.game.tally.par, sum(c.par for c in CHAPTERS))
-        self.assertEqual(self.app.scores.reached, 5)
+        self.assertEqual(self.app.scores.reached, 9)
 
     def test_two_players_with_keys(self):
         from dust.scenes import VersusScene
@@ -604,9 +760,9 @@ class AppTest(unittest.TestCase):
 
 class SoundTest(unittest.TestCase):
     def test_music_loops_without_clipping(self):
-        from dust.music import crickets, hooves, night, ride, showdown, train
+        from dust.audio import Audio
         from dust.synth import Synth
-        for tune in (ride, showdown, night, train, hooves, crickets):
+        for tune, _ in Audio.TUNES.values():
             samples = tune(Synth(22050))
             self.assertLess(max(map(abs, samples)), 0.95)
             self.assertGreater(max(map(abs, samples)), 0.10)

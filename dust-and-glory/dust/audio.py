@@ -10,7 +10,7 @@ import pygame
 from . import announcer as lines
 from . import music
 from .announcer import Announcer
-from .game import BlastEvent, BreakEvent, CueEvent, EnemyShotEvent, HitEvent, Person, ShotEvent, ThudEvent
+from .game import BlastEvent, BreakEvent, CatchEvent, CueEvent, EnemyShotEvent, HitEvent, Person, ShotEvent, ThudEvent
 from .synth import Synth
 
 
@@ -26,11 +26,13 @@ class Audio:
     RATE = 22050
     MUSIC = 1        # its channel; 0 belongs to the announcer
     TUNES = {"ride": (music.ride, 0.42), "showdown": (music.showdown, 0.55), "night": (music.night, 0.50),
-             "train": (music.train, 0.42), "hooves": (music.hooves, 0.42), "crickets": (music.crickets, 0.5)}
+             "train": (music.train, 0.42), "hooves": (music.hooves, 0.42), "crickets": (music.crickets, 0.5),
+             "ragtime": (music.ragtime, 0.42), "charge": (music.charge, 0.46), "cave": (music.cave, 0.55), "cart": (music.cart, 0.5), "water": (music.water, 0.5), "wind": (music.wind, 0.5)}
     AROUND = 2       # the channel of what is always to be heard at a place
 
     def __init__(self) -> None:
         self.is_on = self._is_muted = False
+        self.is_rapid = False          # the player has a Gatling gun
         self.announcer = Announcer(False)
         self._tunes: dict[str, bytes] = {}
         self._wanted, self._playing = {self.MUSIC: "", self.AROUND: ""}, {self.MUSIC: "", self.AROUND: ""}
@@ -93,6 +95,12 @@ class Audio:
         self._fanfare = self._sound(s.melody(((0, 0, 0.3), (0.2, 3, 0.3), (0.4, 7, 0.3), (0.6, 12, 0.7), (1.1, 10, 0.3), (1.3, 12, 1.2)), (0.6, 0.35, 0.25, 0.15), 0.32, 2.2))
         self._cues = {Cue.MOVE: self._click, Cue.CONFIRM: self._sound(n(0.10, 0.35, lambda t: 0.7 * math.exp(-t * 50), 66)), Cue.BACK: self._sound(s.sweep(420, 240, 0.12, 0.2))}
         self._turn = 0
+        self._rapid = [self._shot(0.28, 0.55, 92 + 9 * i, 0.12, 83 + i * 2) for i in range(3)]
+        self._cannon = self._shot(1.4, 0.9, 40, 0.80, 91)
+        self._fuse = self._sound(n(0.7, 0.05, lambda t: 0.32 * min(1, t * 20) * math.exp(-t * 2.5), 92))
+        self._flames = self._sound([math.tanh(v) * 0.8 for v in n(1.3, 0.90, lambda t: 3.2 * min(1, t * 5) * math.exp(-t * 2.6), 93)])
+        self._crash = self._sound([math.tanh(2 * (a + b)) * 0.8 for a, b in zip(n(0.8, 0.86, lambda t: 2.4 * math.exp(-t * 7), 94), n(0.8, 0.3, lambda t: 0.5 * math.exp(-t * 14), 95))])
+        self._thunder = self._sound([math.tanh(v) * 0.75 for v in n(2.6, 0.965, lambda t: 9.0 * min(1, t * 14) * math.exp(-t * 1.5) * (0.6 + 0.4 * math.sin(t * 17) * math.sin(t * 7)), 96)])
 
     # --- the action ---
 
@@ -101,13 +109,15 @@ class Audio:
             return
         self._turn += 1
         if isinstance(event, ShotEvent):
-            self._play(self._fire[self._turn % 3], 0.8)
+            self._play((self._rapid if self.is_rapid else self._fire)[self._turn % 3], 0.6 if self.is_rapid else 0.8)
             if event.stuff == "iron" or event.stuff in ("dust", "wood") and self._turn % 3 == 0:
                 self._play(self._ping[self._turn % 3], 0.5)
             elif event.stuff == "wood":
                 self._play(self._wood, 0.5)
         elif isinstance(event, EnemyShotEvent):
             self._play(self._enemy[self._turn % 2], 0.9)
+        elif isinstance(event, CatchEvent):
+            self._play(self._ping[0] if event.key == "switch" else self._crash if event.key == "rock" else self._special, 0.8)
         elif isinstance(event, HitEvent):
             if event.part == "friend":
                 self._play(self._shame, 0.9)
@@ -123,7 +133,8 @@ class Audio:
             self._cue(event.key)
 
     def _cue(self, key: str) -> None:
-        sound = {"click": self._click, "reload": self._reload, "hurt": self._hurt, "life": self._life, "bell": self._bell, "foul": self._shame, "won": self._fanfare, "heart": self._heart, "feint": self._feint, "whistle": self._whistle}.get(key)
+        sound = {"click": self._click, "reload": self._reload, "hurt": self._hurt, "life": self._life, "bell": self._bell, "foul": self._shame, "won": self._fanfare, "heart": self._heart, "feint": self._feint, "whistle": self._whistle,
+                 "cannon": self._cannon, "fuse": self._fuse, "fire": self._flames, "crash": self._crash, "thunder": self._thunder}.get(key)
         if sound:
             self._play(sound, 0.9)
         if key == "draw":

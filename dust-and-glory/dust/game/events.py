@@ -36,6 +36,15 @@ class BreakEvent:
 
 
 @dataclass(frozen=True)
+class CatchEvent:
+    """Something that came flying was shot."""
+    key: str
+    place: Vector3
+    points: int
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class BlastEvent:
     place: Vector3
     reach: float
@@ -48,5 +57,5 @@ class ThudEvent:
 
 @dataclass(frozen=True)
 class CueEvent:
-    """click, reload, loaded, hurt, life, wave, scene, clear, over, last, bell, draw, foul, won"""
+    """click, reload, loaded, hurt, life, wave, scene, clear, over, last, bell, draw, foul, won, cannon, fuse, fire, crash, thunder"""
     key: str

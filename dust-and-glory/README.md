@@ -5,13 +5,17 @@ Python, pygame and moderngl; there are no asset files, everything you see and he
 
 ## The story
 
-One ride in five chapters. Whoever wins a chapter goes on to the next: the points count on, the lives are full again.
+One ride in nine chapters and thirty stages. Whoever wins a chapter goes on to the next: the points count on, the lives are full again.
 
-1. **One day in Redwater**: the town, street by street, and Silas Crow at noon.
-2. **The gold train**: riders beside the train, bandits on the roofs, and Iron Mary behind a Gatling gun.
-3. **Bounty hunter**: three posters, three crowds, other faces every time. Alive pays three times as much as dead.
-4. **Escape from Fort Grimm**: out of the cell, past the searchlights, through a gate that only dynamite opens, and away on a wagon.
-5. **One against one**: five duels. One is slow, one twitches, two are twins, one steps aside, and the Preacher is simply fast.
+1. **One day in Redwater** (stages 1 to 5): the town, street by street, and Silas Crow at noon.
+2. **The gold train** (6 to 9): riders beside the train, bandits on the roofs, and Iron Mary behind a Gatling gun.
+3. **Bounty hunter** (10 to 12): three posters, three crowds, other faces every time. Alive pays three times as much as dead.
+4. **The Silver Star Mine** (13 to 16): in the dark, the lamp shines where you aim. A runaway cart whose switches have to be shot, a cave that falls down, and Big Otto on a steam drill with one open valve.
+5. **Escape from Fort Grimm** (17 to 20): out of the cell, past the searchlights, through a gate that only dynamite opens, and away on a wagon.
+6. **The River Queen** (21 to 23): dynamite that can be shot in the air, a card table with three cheats, and Captain Duval's cannon.
+7. **Hollow Creek** (24 to 26): a sandstorm, ghosts that only the lightning shows, and Professor Mirage with four mirror images.
+8. **The siege of Redwater** (27 to 29): stop the torches, a rifle with a scope in the church tower, and your own Gatling gun.
+9. **One against one** (30): five duels. One is slow, one twitches, two are twins, one steps aside, and the Preacher is simply fast.
 
 *Chapters* on the title screen begins again with any chapter that was reached before.
 *Two players* is a duel on one machine: one bell and two buttons, first to three. The left one has A, the right one L, or a gamepad each.
@@ -52,15 +56,17 @@ M switches the sound off, F11 fills the screen.
 - In the duel, keep the cross in the holster at the bottom until the bell. Whoever moves earlier starts again.
 - In the prison, every lantern that you shoot makes the guards slower to aim.
 - Bosses have a bar at the top; the head counts double.
+- Whatever flies at you can be shot before it arrives. Dynamite takes its owner along if you are quick.
+- With the scope, marks at the edge show where somebody aims. The Gatling gun never runs empty, but it gets too hot.
 - After the last life nine seconds are left to continue, for half of the points.
 
 The ten best rides are shown with three letters; they are kept in `dust-and-glory-scores.json` next to the game.
 
 ## How it is made
 
-- `dust/game`: the rules, without any graphics. `script.py` is the day in Redwater and `chapters.py` the rest of the story, scene by scene: the way of the camera and who waits where. `town.py` holds the houses and what stops a bullet, `people.py` and `poses.py` the people, `duel.py` the duel.
-- `dust/view`: the pictures. `town.py`, `figure.py` and `things.py` build the shapes, `effects.py` smoke and splinters, `director.py` finds a free place for the camera when the last one falls.
-- `dust/audio.py`, `dust/music.py`: shots, bells and three tunes, all from formulas.
+- `dust/game`: the rules, without any graphics. `script.py`, `chapters.py` and `road.py` tell the story, scene by scene: the way of the camera and who waits where. `missiles.py` is for what comes flying, `gun.py` for the revolver, the rifle and the Gatling gun. `town.py` holds the houses and what stops a bullet, `people.py` and `poses.py` the people, `duel.py` the duel.
+- `dust/view`: the pictures. `town.py`, `far.py`, `figure.py` and `things.py` build the shapes, `effects.py` smoke and splinters, `director.py` finds a free place for the camera when the last one falls.
+- `dust/audio.py`, `dust/music.py`: shots, bells and five tunes, all from formulas.
 - `dust/scenes`: title, story, shootout, duel, result, best list.
 
 Tests: `python -m unittest`. One portable file: `pip install -r requirements-build.txt`, then `python build.py`.

@@ -25,7 +25,8 @@ KINDS = {
     "hay": Kind((0.62, 0.72, 0.42), "hay"), "table": Kind((0.62, 0.86, 0.62), "wood"), "flipped": Kind((0.10, 1.05, 0.68), "wood"), "piano": Kind((0.42, 1.30, 0.85), "wood"),
     "bottle": Kind((0.06, 0.30, 0.06), "glass", 50), "lantern": Kind((0.12, 0.34, 0.12), "glass", 80), "tnt": Kind((0.34, 0.52, 0.34), "wood", 200, 4.2), "chandelier": Kind((0.85, 0.42, 0.85), "glass", 300, 2.4, True),
     "horseshoe": Kind((0.17, 0.36, 0.17), "iron", 100, gives="life"), "melon": Kind((0.17, 0.32, 0.17), "melon", 50), "bell": Kind((0.42, 0.8, 0.42), "iron", 150),
-    "lamp": Kind((0.42, 0.75, 0.42), "glass", 250), "gate": Kind((2.3, 4.4, 0.14), "wood", tough=True), "gatling": Kind((0.62, 1.12, 0.10), "iron"), "gold": Kind((0.24, 0.42, 0.24), "gold", 300), "bench": Kind((0.95, 1.05, 0.10), "wood")}
+    "lamp": Kind((0.42, 0.75, 0.42), "glass", 250), "gate": Kind((2.3, 4.4, 0.14), "wood", tough=True), "gatling": Kind((0.62, 1.12, 0.10), "iron"), "gold": Kind((0.24, 0.42, 0.24), "gold", 300), "bench": Kind((0.95, 1.05, 0.10), "wood"),
+    "grave": Kind((0.42, 1.0, 0.12), "iron"), "mirror": Kind((0.78, 2.5, 0.06), "glass"), "cannon": Kind((0.55, 0.95, 0.7), "iron")}
 
 
 class Prop:

@@ -6,12 +6,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import pygame
-from pygame import Rect, Surface
+from pygame import Rect, Surface, Vector3
 
 from ..announcer import CONTINUE, NUMBERS, OVER
 from ..audio import Cue
 from ..game import REDWATER, CueEvent, Chapter, Person, Phase, Role, Shootout
 from ..game import poses
+from ..game.ride import View
 from ..gamepad import A, B, BACK, LB, RB, START, X
 from ..ui import BLOOD, GOLD, INK, draw_hint, draw_panel, draw_poster
 from ..view.director import last_view
@@ -37,6 +38,7 @@ class GunScene(Scene):
     def __init__(self, app: "Application") -> None:
         super().__init__(app)
         self._pulled = [False, False]
+        self._holds = False          # the trigger, with the mouse or a key
 
     @property
     def aim(self) -> tuple[float, float]:
@@ -50,13 +52,17 @@ class GunScene(Scene):
         return 1.0
 
     def handle(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 or event.type == pygame.KEYUP and event.key == FIRE:
+            self._holds = False
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:
+                self._holds = True
                 self.fire()
             elif event.button == 3:
                 self.reload()
         elif event.type == pygame.KEYDOWN:
             if event.key == FIRE:
+                self._holds = not self.app.pads.in_use        # a button of a gamepad is asked directly
                 self.fire()
             elif event.key in (RELOAD, pygame.K_SPACE):
                 self.reload()
@@ -80,16 +86,23 @@ class GunScene(Scene):
             elif value < 0.25:
                 self._pulled[i] = False
 
+    @property
+    def is_held(self) -> bool:
+        pads = self.app.pads
+        return self._holds or self._pulled[0] or pads.is_down(A) or pads.is_down(RB)
+
     def fire(self) -> None: ...
     def reload(self) -> None: ...
 
     def pause(self) -> None:
         from .menus import PauseScene
+        self._holds = False
         self.app.scenes.push(PauseScene(self.app))
 
 
 class PlayScene(GunScene):
-    TUNES = {"prison": "night"}
+    TUNES = {"prison": "night", "mine": "night", "shaft": "charge", "river": "ragtime", "ghost": "night", "siege": "charge"}
+    ZOOM, TURN = 13.0, (17.0, 10.0)       # degrees: of a scope, and how far it turns to each side
 
     def __init__(self, app: "Application", skill: int = 1, chapter: Chapter = REDWATER, before: Shootout | None = None) -> None:
         super().__init__(app)
@@ -98,6 +111,7 @@ class PlayScene(GunScene):
         self._drawn, self._black = 0.0, 1.0        # the gun, the fade
         self._end = 0.0
         self._cut = None
+        self._scoped = 0.0          # 1 while the player looks through the scope
         self._show()
 
     @property
@@ -107,12 +121,17 @@ class PlayScene(GunScene):
             if person.is_active and not person.is_friend:
                 joints = person.body.joints
                 x, y, depth = self.world.eye.project(joints["neck"], SIZE)
-                if depth > 0 and math.hypot(x - self.app.mouse[0], y - self.app.mouse[1]) < 60:
-                    return 0.45
-        return 1.0
+                cross = self.cross
+                if depth > 0 and math.hypot(x - cross[0], y - cross[1]) < 60:
+                    return 0.35 if self._scoped > 0.5 else 0.45
+        return 0.6 if self._scoped > 0.5 else 1.0
+
+    @property
+    def cross(self) -> tuple[float, float]:
+        return (640.0, 360.0) if self._scoped > 0.5 else self.app.mouse
 
     def fire(self) -> None:
-        self.game.fire(self.world.eye.place, self.world.ray(*self.aim))
+        self.game.fire(self.world.eye.place, self.world.ray(*((0.0, 0.0) if self._scoped > 0.5 else self.aim)))
         self._show()
 
     def reload(self) -> None:
@@ -136,9 +155,10 @@ class PlayScene(GunScene):
     def _enter(self) -> None:
         """The next part, perhaps at another place."""
         scene, at = self.game.scene, self.game.scene_at
-        if self.world.place != scene.place or at and self.game.chapter.posters:
+        if (self.world.place, self.world.mood) != (scene.place, scene.light) and at or at and self.game.chapter.posters:
             self._black = 1.0
-        self.world.enter(scene.place, scene.light)
+        self.world.enter(scene.place, scene.light, scene.look)
+        self.app.audio.is_rapid = scene.look == "gatling"
         self.app.audio.tune(self.TUNES.get(scene.place, "ride"))
         self.app.audio.around(self.game.place.sound)
         if scene.place == "train" and at in (0, 3):
@@ -163,7 +183,12 @@ class PlayScene(GunScene):
     def update(self, dt: float) -> None:
         game = self.game
         self._steer(dt)
+        if game.gun.is_automatic and game.phase is Phase.FIGHT and self.is_held:
+            self.fire()
         game.update(dt)
+        self.world.follow(game.people, game.missiles, game.fires)
+        if self.world.has_thundered:
+            self.app.audio.show(CueEvent("thunder"))
         self._show()
         opening = game.scene_at == 0 and game.phase is Phase.RIDE and game.phase_time < self._skip_to - 0.2
         goal = 0.0 if opening or game.phase in (Phase.LAST, Phase.DONE, Phase.OVER) else 1.0
@@ -174,6 +199,10 @@ class PlayScene(GunScene):
             view, aim = self._cut, (0.0, 0.0)
         elif game.phase is Phase.RIDE:
             aim = aim[0] * 0.5, aim[1] * 0.5
+        goal = 1.0 if game.scene_at >= 0 and game.scene.look == "scope" and game.phase is Phase.FIGHT else 0.0
+        self._scoped += max(-dt * 3, min(dt * 3, goal - self._scoped))
+        if self._scoped and not (game.phase is Phase.LAST and self._cut):
+            view, aim = self._through_scope(view), (0.0, 0.0)
         self.world.look(view, aim)
         self.world.update(dt, dt * game.pace)
         self.hud.update(dt)
@@ -190,6 +219,15 @@ class PlayScene(GunScene):
                 else:
                     move_on(self.app, game, self.skill)
 
+    def _through_scope(self, view: View) -> View:
+        """The mouse turns the rifle."""
+        t = self._scoped * self._scoped * (3 - 2 * self._scoped)
+        x, y = self.aim
+        way = Vector3(view.way)
+        way.rotate_ip(-x * self.TURN[0] * t, Vector3(0, 1, 0))
+        way.rotate_ip(y * self.TURN[1] * t, way.cross(Vector3(0, 1, 0)))
+        return View(view.place, view.place + way * 30, view.fov + (self.ZOOM - view.fov) * t)
+
     def _go_on(self) -> None:
         self.game.go_on()
         self.app.audio.tune(self.TUNES.get(self.game.scene.place, "ride"))
@@ -198,8 +236,8 @@ class PlayScene(GunScene):
         game = self.game
         is_cut = game.phase is Phase.LAST and self._cut is not None
         gun = (self.aim, game.gun.age, 1 - game.gun.loading / game.gun.RELOAD if game.gun.loading > 0 else 0.0, self._drawn)
-        self.world.draw(game.people, game.props, None if is_cut or self._drawn < 0.02 else gun)
-        self.hud.draw(target, self.world.eye, self.app.mouse if self._drawn > 0.5 else None)
+        self.world.draw(game.people, game.props, None if is_cut or self._drawn < 0.02 or self._scoped > 0.3 else gun, True, game.missiles)
+        self.hud.draw(target, self.world.eye, self.app.mouse if self._drawn > 0.5 else None, 0.0 if is_cut else self._scoped)
         if self._black > 0:
             shade = Surface(target.get_size(), pygame.SRCALPHA)
             shade.fill((8, 6, 6, round(255 * self._black)))

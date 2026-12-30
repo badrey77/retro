@@ -167,6 +167,7 @@ class HelpScene(_Page):
         tips = (
                 "A ring closes around everybody who aims at you. When it is red, he fires. Look for the reddest one first.",
                 "Head 300, body 100. The gun out of the hand 500: he gives up. A hat brings 200, but he is still there.",
+                "Dynamite, cannonballs and rocks can be shot in the air. The hint at the start of a stage tells what is new there.",
                 "Four in a row without a miss raise the multiplier, up to five times.",
                 "People with their hands up are friends. Hitting one costs a life and 1000 points.",
                 "Red boxes explode. The lamp in the saloon hangs on one rope. A golden horseshoe is a life.",

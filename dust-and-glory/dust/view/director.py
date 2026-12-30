@@ -20,6 +20,8 @@ def is_clear(start: Vector3, end: Vector3, game: Shootout) -> bool:
 def last_view(person: Person, game: Shootout) -> View | None:
     """From the side, low, with as few walls as possible between the camera and the falling one; None if there is no good place."""
     eye, down = game.view.place, person.is_down
+    if game.place.key == "shaft" or game.place.key == "river" and 0.9 < person.place.y < 3:       # too narrow
+        return None
     middle = Vector3(person.place) + Vector3(0, 1.1, 0)
     if down:
         middle += Vector3(person.speed.x * 0.45, 0, 0)
@@ -30,7 +32,7 @@ def last_view(person: Person, game: Shootout) -> View | None:
             a = math.radians(turn)
             way = Vector3(back.x * math.cos(a) - back.z * math.sin(a), 0, back.x * math.sin(a) + back.z * math.cos(a))
             place = middle + way * far
-            place.y = 0.75 + (person.role.place[1] if not down else 0.0 if game.place.key == "town" else 0.5)
+            place.y = 0.75 + (person.role.place[1] if not down else 0.0 if game.place.key in ("town", "siege", "ghost") else 0.5)
             if is_clear(place, middle, game) and is_clear(place, middle - Vector3(0, 0.5, 0), game):
                 return View(place, middle - Vector3(0, 0.25 if not down else 0.9, 0), 46 if not down else 54)
     return None

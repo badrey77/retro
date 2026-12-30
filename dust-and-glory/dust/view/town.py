@@ -173,7 +173,7 @@ def _cactus(m: MeshBuilder, r: Random, x: float, z: float, high: float) -> None:
         m.cone((x + side * reach, y, z), (x + side * reach, y + high * r.uniform(0.2, 0.34), z), 0.10, 0.08, CACTUS, 0, 6)
 
 
-def _desert(m: MeshBuilder, r: Random) -> None:
+def _desert(m: MeshBuilder, r: Random, is_free=lambda x, z: True) -> None:
     rings, sides = (0, 14, 30, 55, 95, 170, 420), 30
     for inner, outer in zip(rings, rings[1:]):
         for i in range(sides):
@@ -198,7 +198,7 @@ def _desert(m: MeshBuilder, r: Random) -> None:
     for _ in range(46):
         a, far = r.uniform(0, math.tau), r.uniform(26, 110)
         x, z = far * math.cos(a), far * math.sin(a)
-        if abs(x) > 25 or (abs(x) > 8 and not -30 < z < 30):
+        if is_free(x, z) and (abs(x) > 25 or (abs(x) > 8 and not -30 < z < 30)):
             if r.random() < 0.55:
                 _cactus(m, r, x, z, r.uniform(1.6, 4.2))
             else:

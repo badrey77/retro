@@ -6,8 +6,9 @@ from enum import Enum, auto
 
 from pygame import Vector3
 
-from .events import BlastEvent, BreakEvent, CueEvent, EnemyShotEvent, HitEvent, ShotEvent, ThudEvent
-from .gun import Revolver
+from .events import BlastEvent, BreakEvent, CatchEvent, CueEvent, EnemyShotEvent, HitEvent, ShotEvent, ThudEvent
+from .gun import GUNS, Revolver
+from .missiles import Hazard, Missile
 from .people import Person, State
 from .places import PLACES, Place
 from .props import Prop
@@ -68,8 +69,12 @@ class Shootout:
         self.place: Place = PLACES[scenes[0].place if scenes else "town"]
         self.props: list[Prop] = self.place.furnish()
         self.people: list[Person] = []
+        self.missiles: list[Missile] = []
+        self._hazards: list[Hazard] = []
+        self._wave_time = 0.0
         self.events: list = []
         self.time = 0.0                 # of the whole day
+        self.fires: list[Vector3] = []  # houses that burn
         self.hurt = 9.0                 # seconds since the player was hit
         self.scene_at = -1
         self.last: Person | None = None
@@ -82,6 +87,11 @@ class Shootout:
     def scene(self) -> Scene:
         return self.scenes[self.scene_at]
 
+    @property
+    def stage(self) -> int:
+        """Its number in the whole story."""
+        return self.chapter.first + max(0, self.scene_at)
+
     def _next_scene(self) -> None:
         if self.scene_at + 1 >= len(self.scenes):
             self._enter(Phase.DONE)
@@ -92,8 +102,12 @@ class Shootout:
         if self.scene.place != self.place.key:
             self.place, self.people = PLACES[self.scene.place], []
             self.props = self.place.furnish()
+        self.gun, self.missiles = self._new_gun(), []
         self._enter(Phase.RIDE)
         self.events.append(CueEvent("scene"))
+
+    def _new_gun(self) -> Revolver:
+        return GUNS.get(self.scene.look, Revolver)()
 
     def _enter(self, phase: Phase) -> None:
         self.phase, self.phase_time = phase, 0.0
@@ -106,6 +120,8 @@ class Shootout:
             person.patience = self.skill.patience * self._light_share
             person.flow = self.place.flow
             self.people.append(person)
+        hazards = self.scene.hazards
+        self._hazards, self._wave_time = list(hazards[self.wave_at]) if self.wave_at < len(hazards) else [], 0.0
         self.events.append(CueEvent("wave"))
 
     @property
@@ -115,7 +131,7 @@ class Shootout:
 
     @property
     def boss(self) -> Person | None:
-        return next((p for p in self.people if p.role.health > 1 and p.is_danger), None)
+        return next((p for p in self.people if p.role.name and p.role.health > 1 and p.is_danger), None)
 
     @property
     def wanted(self) -> Person | None:
@@ -150,13 +166,13 @@ class Shootout:
     def revive(self) -> None:
         """After the last life: a new start, for half of the points."""
         self.lives, self.points, self.streak = self.skill.lives, self.points // 20 * 10, 0
-        self.gun = Revolver()
+        self.gun = self._new_gun() if self.scenes else Revolver()
 
     def go_on(self) -> None:
         """The same wave again."""
         self.revive()
         self.wave_at -= 1
-        self.people = []
+        self.people, self.missiles = [], []
         self._enter(Phase.FIGHT)
         self._next_wave()
 
@@ -173,24 +189,29 @@ class Shootout:
             self.events.append(CueEvent("loaded"))
         for prop in self.props:
             if prop.update(dt):
-                self._blast(prop, prop.kind.blast)
+                self._blast(prop.place, prop.kind.blast, prop)
         eye = self.view.place
         for person in self.people[:]:
             if person.place.z > 90:
                 self.people.remove(person)
                 continue
-            was_up = not person.has_landed
+            if person.role.glass:
+                person.reflect(next((p for p in self.people if p.role.how == "appear"), None))
+                continue
+            was_up, was_hidden = not person.has_landed, person.state is State.HIDES
             if person.update(dt, eye) and self.phase is Phase.FIGHT:
-                self.events.append(EnemyShotEvent(person.gun))
-                self._hurt()
+                self._harm(person, eye)
             elif person.role.gatling and person.state is State.SHOT and int(person.time / 0.09) != int((person.time - dt) / 0.09):
                 self.events.append(EnemyShotEvent(person.gun))
+            if was_hidden and person.role.how == "appear" and person.state is State.COMES:
+                self.events.append(ThudEvent(Vector3(person.goal)))
             if was_up and person.has_landed:
                 self.events.append(ThudEvent(Vector3(person.place)))
+        self._fly(dt, eye)
         if self.phase is Phase.RIDE and self.phase_time >= self._ride.seconds:
             self._enter(Phase.FIGHT)
             self._next_wave()
-        elif self.phase is Phase.FIGHT and not any(p.is_danger for p in self.people):
+        elif self.phase is Phase.FIGHT and not (self.missiles or self._hazards) and not any(p.is_danger for p in self.people):
             for person in self.people:
                 if person.role.calm and person.is_active and person.state is not State.LEAVES:
                     person.enter(State.LEAVES)          # the crowd runs
@@ -207,7 +228,44 @@ class Shootout:
             self.last = None
             self._next_scene()
 
+    def _harm(self, person: Person, eye: Vector3) -> None:
+        """Somebody has fired, thrown or arrived."""
+        throws, how = person.role.throws, person.role.how
+        if throws:
+            start = person.gun if throws == "dynamite" else person.place + Vector3(0, 0.9, 1.4)
+            if throws == "ball":
+                self.events += [EnemyShotEvent(start), CueEvent("cannon")]
+            else:
+                self.events.append(CueEvent("fuse"))
+            self.missiles.append(Missile(throws, start, eye - Vector3(0, 0.15, 0), 1.7 * self.skill.patience ** 0.7))
+            return
+        if how == "torch":
+            self.events += [CueEvent("fire"), ThudEvent(Vector3(person.place))]
+            self.fires.append(person.place + Vector3(1.6 if person.place.x > 0 else -1.6, 0.6, 0))
+        elif how == "drive":
+            self.events.append(BlastEvent(Vector3(person.place), 0.01))
+        else:
+            self.events.append(EnemyShotEvent(person.gun))
+        self._hurt()
+
+    def _fly(self, dt: float, eye: Vector3) -> None:
+        if self.phase is not Phase.FIGHT:
+            return
+        self._wave_time += dt
+        for hazard in [h for h in self._hazards if h.after <= self._wave_time]:
+            self._hazards.remove(hazard)
+            self.missiles.append(Missile(hazard.key, Vector3(hazard.start), Vector3(hazard.goal) if hazard.goal else eye - Vector3(0, 0.1, 0), hazard.seconds * (1 if hazard.goal else self.skill.patience ** 0.7)))
+        for missile in self.missiles[:]:
+            if missile.update(dt):
+                self.missiles.remove(missile)
+                if missile.flight.blast:
+                    self.events.append(BlastEvent(missile.place + (missile.start - missile.place).normalize() * 2.5, 1.0))
+                self.events.append(CueEvent("crash" if missile.key in ("rock", "switch") else "hurt"))
+                self._hurt()
+
     def _hurt(self) -> None:
+        if self.phase is not Phase.FIGHT:
+            return
         self.lives -= 1
         self.hurt, self.streak = 0.0, 0
         self.events.append(CueEvent("hurt"))
@@ -231,23 +289,37 @@ class Shootout:
         if not fired:
             self.events.append(CueEvent("click"))
             return
-        self.tally.shots += 1
         found = self._meets(start, way)
+        rapid = self.gun.is_automatic          # nobody counts these bullets
+        self.tally.shots += not rapid or bool(found and isinstance(found[1], (Person, Missile)))
         if not found:
-            self.streak = 0
+            self.streak = self.streak if rapid else 0
             self.events.append(ShotEvent(start, start + way * 80, ""))
             return
         t, thing, part = found
         end = start + way * t
-        self.events.append(ShotEvent(start, end, "person" if isinstance(thing, Person) else thing.kind.stuff if isinstance(thing, Prop) else thing.stuff))
+        self.events.append(ShotEvent(start, end, "person" if isinstance(thing, Person) else "" if isinstance(thing, Missile) else thing.kind.stuff if isinstance(thing, Prop) else thing.stuff))
         if isinstance(thing, Person):
             self._hit(thing, part, end, way)
+        elif isinstance(thing, Missile):
+            self._catch(thing)
         elif isinstance(thing, Prop) and thing.kind.points and not thing.is_loose:
             self.tally.hits += 1
             self.tally.things += 1
             self._shatter(thing)
-        else:
+        elif not rapid:
             self.streak = 0
+
+    def _catch(self, missile: Missile) -> None:
+        """Shot before it arrives."""
+        self.missiles.remove(missile)
+        self.tally.hits += 1
+        self.tally.things += 1
+        self.streak += 1
+        flight = missile.flight
+        self.events.append(CatchEvent(missile.key, Vector3(missile.place), self._gain(flight.points), flight.note))
+        if flight.blast:
+            self._blast(missile.place, flight.blast)
 
     def _meets(self, start: Vector3, way: Vector3):
         """What the bullet meets first."""
@@ -266,6 +338,10 @@ class Shootout:
                         t = along - 0.2
                 if t is not None:
                     found.append((t, prop, ""))
+        for missile in self.missiles:
+            t = missile.meets(start, way)
+            if t is not None:
+                found.append((t, missile, ""))
         for person in self.people:
             touch = person.touched(start, way, 0.02 + 0.0025 * (person.place - start).length())
             if touch:
@@ -279,6 +355,9 @@ class Shootout:
 
     def _hit(self, person: Person, part: str, place: Vector3, way: Vector3) -> None:
         self.tally.hits += 1
+        if person.role.glass:
+            self._smash(person, place)
+            return
         if person.is_friend:
             if part == Person.HAT:
                 person.has_hat = False
@@ -298,8 +377,8 @@ class Shootout:
             return
         quick = part != Person.HAND and person.state is State.AIMS and person.share < 0.35
         points = self.POINTS[part] + (100 if quick else 0)
-        if person.health > (2 if part == Person.HEAD else 1):
-            person.health -= 2 if part == Person.HEAD else 1
+        if person.health > (2 if part == Person.HEAD and not person.role.under else 1):
+            person.health -= 2 if part == Person.HEAD and not person.role.under else 1
             person.stagger()
             self.streak += 1
             self.events.append(HitEvent(person, part, place, self._gain(points), note))
@@ -309,7 +388,7 @@ class Shootout:
             points = 3000 if part == Person.HAND else 1000
             note = "Alive!" if part == Person.HAND else "Dead"
             self.tally.caught += part == Person.HAND
-        elif person.role.health > 1:
+        elif person.role.name and person.role.health > 1:
             points += 2500
         if part == Person.HAND:
             self.tally.hands += 1
@@ -320,6 +399,18 @@ class Shootout:
         self.streak += 1
         self.last = person
         self.events.append(HitEvent(person, part, place, self._gain(points), note or ("Quick" if quick else "")))
+        if person.role.how == "drive":          # the boiler
+            person.enter(State.GONE)
+            self.last = None
+            self._blast(person.place + Vector3(0, 1, 0), 6.0)
+
+    def _smash(self, person: Person, place: Vector3) -> None:
+        """Only a mirror."""
+        person.is_smashed = True
+        self.streak = 0
+        mirror = min((p for p in self.props if p.key == "mirror"), key=lambda p: (p.place - person.place).length())
+        mirror.is_broken = True
+        self.events += [BreakEvent(mirror, 0), HitEvent(person, "glass", place, 0, "Only a mirror!")]
 
     def _shatter(self, prop: Prop) -> None:
         points = self._gain(prop.kind.points)
@@ -332,14 +423,17 @@ class Shootout:
             self.lives = min(self.skill.lives + 1, self.lives + 1)
             self.events.append(CueEvent("life"))
         if prop.kind.blast:
-            self._blast(prop, prop.kind.blast)
+            self._blast(prop.place, prop.kind.blast, prop)
 
-    def _blast(self, prop: Prop, reach: float) -> None:
+    def _blast(self, at: Vector3, reach: float, prop: Prop | None = None) -> None:
         """Something explodes, or a chandelier comes down."""
-        self.events.append(BlastEvent(Vector3(prop.place), reach if not prop.kind.drops else -reach))
+        drops = bool(prop and prop.kind.drops)
+        self.events.append(BlastEvent(Vector3(at), -reach if drops else reach))
         for person in self.people:
-            way = person.place - prop.place
-            if person.is_active and not person.is_friend and Vector3(way.x, 0, way.z).length() < reach and abs(way.y) < 3:
+            way = person.place - at
+            if person.role.how in ("drive", "glass") or person.is_sly and person.share <= person.DRAWS:
+                continue
+            if person.is_active and not person.is_friend and Vector3(way.x, 0, way.z).length() < reach and abs(way.y) < 3.4:
                 if person.health > 3:
                     person.health -= 3
                     person.stagger()
@@ -349,10 +443,10 @@ class Shootout:
                 person.fall(way if way.length() > 0.1 else Vector3(0, 0, -1))
                 self.last = person
                 self.tally.hits += 1
-                self.events.append(HitEvent(person, Person.BODY, person.place + Vector3(0, 1.2, 0), self._gain(250), "Boom" if not prop.kind.drops else "Lights out"))
+                self.events.append(HitEvent(person, Person.BODY, person.place + Vector3(0, 1.2, 0), self._gain(250), "Lights out" if drops else "Boom"))
         for other in self.props:
-            if other.kind.tough and not other.is_broken and (other.place - prop.place).length() < reach:
+            if other.kind.tough and not other.is_broken and (other.place - at).length() < reach:
                 other.is_broken = True
                 self.events.append(BreakEvent(other, 0))
-            if other is not prop and not other.is_broken and other.kind.points and not other.kind.drops and (other.place - prop.place).length() < reach * 0.8 and not prop.kind.drops:
+            if other is not prop and not other.is_broken and other.kind.points and not other.kind.drops and (other.place - at).length() < reach * 0.8 and not drops:
                 self._shatter(other)

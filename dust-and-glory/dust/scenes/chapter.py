@@ -80,7 +80,29 @@ def _duels():
     return "town", "evening", View(eye, Vector3(0.0, 1.05, -38), 40), [me, foe], False
 
 
-_SHOTS = {"redwater": _redwater, "train": _train, "bounty": _bounty, "prison": _prison, "duels": _duels}
+def _mine():
+    eye = Vector3(1.4, 1.5, -3.0)
+    otto = _person("otto", (0.0, 0, -9.6), eye, how="drive")
+    return "mine", "cave", View(eye, Vector3(-0.3, 1.9, -12), 54), [otto, _person("miner", (-3.0, 0, -8.2), eye), _person("miner", (9.0, 3.1, -13.0), eye)], True
+
+
+def _river():
+    eye = Vector3(5.6, 1.7, 3.5)
+    return "river", "evening", View(eye, Vector3(1.8, 3.6, -14), 58), [_person("sailor", (3.4, 4.2, -12.9), eye, throws="dynamite"), _person("red", (6.4, 0, -3.2), eye, how="ride", mount="canoe")], True
+
+
+def _ghost():
+    eye = Vector3(-24.0, 1.2, 14.8)
+    return "ghost", "night", View(eye, Vector3(-34, 1.7, 14.3), 50), [_person("ghost", (-28.6, 0, 13.0), eye), _person("ghost", (-31.0, 0, 16.6), eye), _person("ghost", (-33.6, 0, 13.0), eye)], True
+
+
+def _siege():
+    eye = Vector3(1.6, 1.0, 34.5)
+    riders = [_person(outfit, (x, 0, z), eye, State.COMES, "charge", 0.62 * 5, start=(x, 0, z + 0.01), aim=5.0) for outfit, x, z in (("black", 0.2, 41.0), ("red", 3.4, 43.5), ("brown", -2.8, 45.0), ("red", -6.0, 50.0), ("black", 6.6, 51.0))]
+    return "siege", "dawn", View(eye, Vector3(0.4, 1.9, 48), 48), riders, True
+
+
+_SHOTS = {"redwater": _redwater, "train": _train, "bounty": _bounty, "mine": _mine, "prison": _prison, "river": _river, "ghost": _ghost, "siege": _siege, "duels": _duels}
 
 
 def move_on(app: "Application", game: Shootout, skill: int) -> None:
@@ -140,7 +162,7 @@ class StoryScene(Scene):
         part.center = PICTURE[0] // 2, PICTURE[1] // 2
         target.blit(pygame.transform.smoothscale(self._picture.subsurface(part), PICTURE), frame)
         pygame.draw.rect(target, INK_DARK, frame, 3)
-        draw_poster(target, f"Chapter {self.number}", (640, 466), 26, INK)
+        draw_poster(target, f"Chapter {self.number} of {len(CHAPTERS)}", (640, 466), 26, INK)
         draw_poster(target, self.chapter.title, (640, 512), 56, GOLD)
         for i, line in enumerate(wrapped(self.chapter.text, 25, 860)):
             draw_text(target, line, (640, 560 + i * 33), 25, INK, "midtop")
@@ -156,26 +178,35 @@ class ChaptersScene(Scene):
     """Begin again with any chapter that was reached before."""
     pad_keys = MENU_BUTTONS
     cues = MENU_CUES
-    SIZE = 330, 176
+    SIZE = 310, 134
+    COLUMNS = 3
 
     def __init__(self, app: "Application", skill: int = 1) -> None:
         super().__init__(app)
         self.skill, self.at, self._time = skill, app.scores.reached - 1, 0.0
-        self._pictures = [pygame.transform.smoothscale(picture_of(app, c.key), self.SIZE) if self.is_open(i) else None for i, c in enumerate(CHAPTERS)]
+        self._pictures = [self._small(picture_of(app, c.key)) if self.is_open(i) else None for i, c in enumerate(CHAPTERS)]
         self.world, self._props = World(app.stage), PLACES["town"].furnish()
 
     def is_open(self, i: int) -> bool:
         return i < self.app.scores.reached
 
     def rect(self, i: int) -> Rect:
-        """Three above, two below."""
-        return Rect(100 + i * 370, 96, 340, 252) if i < 3 else Rect(285 + (i - 3) * 370, 372, 340, 252)
+        """Three rows of three."""
+        return Rect(134 + i % 3 * 346, 80 + i // 3 * 190, 320, 180)
+
+    def _small(self, picture: Surface) -> Surface:
+        """The middle of it."""
+        high = round(self.SIZE[0] * PICTURE[1] / PICTURE[0])
+        return pygame.transform.smoothscale(picture, (self.SIZE[0], high)).subsurface((0, (high - self.SIZE[1]) // 2, *self.SIZE))
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN):
-                step = 1 if event.key in (pygame.K_RIGHT, pygame.K_DOWN) else -1
-                self.at = (self.at + step) % self.app.scores.reached
+                step = {pygame.K_RIGHT: 1, pygame.K_LEFT: -1, pygame.K_DOWN: self.COLUMNS, pygame.K_UP: -self.COLUMNS}[event.key]
+                if abs(step) == 1:
+                    self.at = (self.at + step) % self.app.scores.reached
+                elif 0 <= self.at + step < self.app.scores.reached:
+                    self.at += step
             elif event.key in ENTER:
                 self.start()
             elif event.key == pygame.K_ESCAPE:
@@ -205,7 +236,7 @@ class ChaptersScene(Scene):
         shade = Surface(target.get_size(), pygame.SRCALPHA)
         shade.fill((30, 16, 8, 150))
         target.blit(shade, (0, 0))
-        draw_poster(target, "Chapters", (640, 46), 50, GOLD)
+        draw_poster(target, "Chapters", (640, 40), 46, GOLD)
         for i, chapter in enumerate(CHAPTERS):
             rect, view = self.rect(i), self._pictures[i]
             if i == self.at:
@@ -218,7 +249,8 @@ class ChaptersScene(Scene):
                 pygame.draw.rect(target, (52, 38, 30), inner)
                 draw_poster(target, "?", inner.center, 90, (120, 104, 82))
             pygame.draw.rect(target, INK_DARK, inner, 2)
-            draw_text(target, f"Chapter {i + 1}", (rect.centerx, rect.y + 196), 18, (130, 84, 52) if view else INK_DARK, "center")
-            draw_text(target, chapter.title if view else "Not reached yet", (rect.centerx, rect.y + 224), 25, INK_DARK, "center", True)
-        draw_text(target, "Points are counted from the chapter where you begin.", (640, 648), 22, INK, "center")
+            draw_text(target, f"{i + 1}. {chapter.title}" if view else "Not reached yet", (rect.centerx, rect.y + 152), 21, INK_DARK, "center", True)
+            stages = f"Stages {chapter.first} to {chapter.first + chapter.stages - 1}" if chapter.stages > 1 else f"Stage {chapter.first}"
+            draw_text(target, stages, (rect.centerx, rect.y + 170), 15, (130, 84, 52) if view else INK_DARK, "center")
+        draw_text(target, "Points are counted from the chapter where you begin.", (640, 657), 19, INK, "center")
         draw_hint(target, self.app.pads.hint("Click or Enter: begin   Esc: back", "{A}: begin   {B}: back"))

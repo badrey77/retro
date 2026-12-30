@@ -7,7 +7,7 @@ from random import Random
 
 from pygame import Vector3
 
-from ..game import BlastEvent, BreakEvent, EnemyShotEvent, HitEvent, Person, ShotEvent, ThudEvent
+from ..game import BlastEvent, BreakEvent, CatchEvent, EnemyShotEvent, HitEvent, Person, ShotEvent, ThudEvent
 from .figure import Figures
 from .mesh import MeshBuilder
 from .stage import Eye, Mesh, Stage, placed
@@ -59,11 +59,17 @@ class Effects:
         elif isinstance(event, EnemyShotEvent):
             self._stars.append([0.0, 0.10, event.place, 0.42, r.uniform(0, 6)])
             self._smoke(event.place, 4, 0.14, SMOKE, 0.5, 0.9)
+        elif isinstance(event, CatchEvent):
+            stuff = {"ball": "iron", "switch": "iron", "rock": "dust"}.get(event.key, "wood")
+            self._burst(event.place, SHARDS[stuff], 18, 2.2, 0.08 if event.key == "rock" else 0.05)
+            self._smoke(event.place, 5, 0.22, DUST, 0.9, 0.7)
         elif isinstance(event, HitEvent):
-            if event.part == Person.HAT or event.part == Person.HEAD and event.person.has_hat and self._figures.cap(event.person.role.outfit):
+            if event.person.role.under and event.person.health < event.person.role.health:
+                self._burst(event.place, (224, 228, 238), 26, 2.0, 0.13)          # the sheet
+            if event.part == Person.HAT or event.part == Person.HEAD and event.person.has_hat and self._figures.cap(event.person.outfit):
                 event.person.has_hat = False
                 body = event.person.body
-                self._hats.append([0.0, 2.4, Vector3(next(b.place for b in body.bones if b.part == "head")), Vector3(r.uniform(-1, 1), 4.2, r.uniform(-1, 1)) - event.person.way * 1.6, event.person.role.outfit, Vector3(event.person.way)])
+                self._hats.append([0.0, 2.4, Vector3(next(b.place for b in body.bones if b.part == "head")), Vector3(r.uniform(-1, 1), 4.2, r.uniform(-1, 1)) - event.person.way * 1.6, event.person.outfit, Vector3(event.person.way)])
             if event.part == Person.HAND:
                 self._burst(event.place, (255, 226, 130), 12, 1.8, 0.03)
                 self._stars.append([0.0, 0.12, event.place, 0.26, 0.0])
@@ -85,6 +91,29 @@ class Effects:
             for i in range(9):
                 a = i * math.tau / 9
                 self._puffs.append([0.0, r.uniform(0.5, 0.9), event.place + Vector3(math.cos(a) * 0.4, 0.08, math.sin(a) * 0.4), Vector3(math.cos(a), 0.3, math.sin(a)) * r.uniform(0.5, 1.1), 0.18, DUST])
+
+    def follow(self, people, missiles, fires: list[Vector3]) -> None:
+        """Called every frame: torches, fuses, burning houses, and the dust under hooves."""
+        r = self._random
+        for person in people:
+            if person.role.how == "torch" and person.state.name == "COMES":
+                tip = person.body.joints["right hand"] + Vector3(0, 0.55, 0)
+                self._puffs.append([0.0, 0.32, tip + self._around(0.04), Vector3(0, 1.2, 0), 0.11, r.choice(((255, 196, 84), (255, 130, 46)))])
+            elif person.role.how == "charge" and person.state.name in ("COMES", "SHOT") and r.random() < 0.45:
+                self._puffs.append([0.0, 0.9, person.place + Vector3(r.uniform(-0.4, 0.4), 0.15, 0.8), Vector3(0, 0.6, 0.4), 0.42, DUST])
+            elif person.role.how == "drive" and person.is_danger and r.random() < 0.5:
+                self._puffs.append([0.0, 1.1, person.place + Vector3(0, 3.5, 0.6), Vector3(0, 1.8, -0.6), 0.28, (150, 146, 150)])
+        for missile in missiles:
+            if missile.key == "dynamite":
+                self._bits.append([0.0, 0.3, Vector3(missile.place), self._around(1.4), (255, 220, 120), 0.03])
+                self._puffs.append([0.0, 0.45, Vector3(missile.place), Vector3(0, 0.4, 0), 0.05, SMOKE])
+            elif missile.key == "ball":
+                self._puffs.append([0.0, 0.5, Vector3(missile.place), Vector3(), 0.09, SMOKE])
+        for place in fires:
+            if r.random() < 0.7:
+                self._puffs.append([0.0, 0.8, place + Vector3(r.uniform(-0.5, 0.5), r.uniform(-0.3, 1.4), r.uniform(-1.4, 1.4)), Vector3(0, 2.4, 0), 0.42, r.choice(((255, 178, 66), (255, 112, 40), (240, 80, 34)))])
+            if r.random() < 0.25:
+                self._puffs.append([0.0, 2.2, place + Vector3(0, 2.4, r.uniform(-1.2, 1.2)), Vector3(0.4, 2.6, 0), 0.7, (74, 66, 64)])
 
     def update(self, dt: float) -> None:
         for group in (self._stars, self._bits, self._puffs, self._hats):

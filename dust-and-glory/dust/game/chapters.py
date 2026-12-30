@@ -9,6 +9,7 @@ from .bounty import Poster
 from .people import Role
 from .places import CAR_FLOOR, CAR_ROOF, TENDER, TOWER, WALKWAY
 from .ride import Key
+from .road import GHOST, MINE, RIVER, SIEGE
 from .script import SCENES, SHOWDOWN_FOE, B, W, Scene, bad, good
 
 
@@ -27,6 +28,16 @@ class Chapter:
     @property
     def number(self) -> int:
         return next(i for i, c in enumerate(CHAPTERS, 1) if c.key == self.key)
+
+    @property
+    def stages(self) -> int:
+        """Every shootout is one, and so are the duels at the end. The bounties are only written when they begin."""
+        return (3 if self.key == "bounty" else len(self.scenes)) + bool(self.foes)
+
+    @property
+    def first(self) -> int:
+        """The number of its first stage in the whole story."""
+        return 1 + sum(c.stages for c in CHAPTERS[:self.number - 1])
 
 
 F, R = CAR_FLOOR, CAR_ROOF
@@ -121,10 +132,19 @@ CHAPTERS = (
             TRAIN, (), "The gold goes home", "The train is gone", 0.8),
     Chapter("bounty", "Bounty hunter", "The gold is back, but three of the gang got away. They hide among honest people. Know the face before you fire: alive, they can talk.",
             (), (), "Three bounties paid", "They got away", 0.38),
-    Chapter("prison", "Escape from Fort Grimm", "The trail led to the judge, and he was one of them. The same night he had you locked up in Fort Grimm. A friend left the cell open, and a gun.",
+    Chapter("mine", "The Silver Star Mine", "All three had sold their loot to the Silver Star. Nobody who goes down there with questions comes up again. You take a lamp and go down.",
+            MINE, (), "The Silver Star is closed", "Lost in the dark", 0.8),
+    Chapter("prison", "Escape from Fort Grimm", "The mine belonged to the judge. The same night he had you locked up in Fort Grimm. A friend left the cell open, and a gun.",
             PRISON, (), "Free at last", "Back to the cell", 0.95),
-    Chapter("duels", "One against one", "Now you know who gave the orders: the Preacher. He has sent for the fastest guns in the west. They come one at a time, and he comes last.",
+    Chapter("river", "The River Queen", "The judge is gone, on a paddle steamer full of card sharps and dynamite. The River Queen has a head start. You have a raft.",
+            RIVER, (), "The River Queen is yours", "Down with the river", 0.7),
+    Chapter("ghost", "Hollow Creek", "On the captain's map there is a town that no other map shows: Hollow Creek. They say that the dead shoot there. The judge went in, and a storm is coming.",
+            GHOST, (), "No more ghosts", "One grave more", 0.7),
+    Chapter("siege", "The siege of Redwater", "The ghosts were there to keep people away, while an army gathered behind the hills. Tonight it rides against Redwater. You have to be there first.",
+            SIEGE, (), "Redwater stands", "Redwater burns", 0.8),
+    Chapter("duels", "One against one", "The army has run, and the judge has talked. All the orders came from the Preacher. He has sent for the fastest guns in the west. They come one at a time, and he comes last.",
             (), ("pete", "moraine", "lopez", "ash", "preacher"), "The west is free", "Somebody was faster", 0.55))
+STAGES = sum(c.stages for c in CHAPTERS)
 
 
 def begin(key: str, random: Random | None = None) -> Chapter:

@@ -102,9 +102,9 @@ class Bone:
 class Body:
     """Joints and bones of a pose at a place in the world."""
 
-    def __init__(self, pose_: Pose, place: Vector3, way: Vector3, build: Build = Build()) -> None:
+    def __init__(self, pose_: Pose, place: Vector3, way: Vector3, build: Build = Build(), is_mirrored: bool = False) -> None:
         self.size = build.size
-        self._way, self._side = way, way.cross(UP)
+        self._way, self._side = way, way.cross(UP) * (-1 if is_mirrored else 1)
         hx, hy, hz, yaw, lean, tilt, twist, nod, pitch = pose_[:9]
         hip = Vector3(hx, hy, hz)
         self._hip, self._origin = hip, place

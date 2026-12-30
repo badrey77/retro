@@ -9,7 +9,7 @@ Six arcade games in the style of the classics, written in Python with pygame. Gr
 | [Coast & Glory](coast-and-glory) | An open-road drive against the clock: 25 stages, five forks, ten endings |
 | [Sky & Glory](sky-and-glory) | Air battles over the Channel, 1940 to 1944: two campaigns and a flight school |
 | [Inglorious Fighters](inglorious-fighters) | 3D fighting, one against one: six fighters, six arenas, three buttons, and a ladder of quarrelling rivals |
-| [Dust & Glory](dust-and-glory) | A shootout in the old west with the camera on rails: one story in five chapters, and a duel for two |
+| [Dust & Glory](dust-and-glory) | A shootout in the old west with the camera on rails: one story in nine chapters and thirty stages, and a duel for two |
 
 Every folder is a game of its own, with its own README, controls and tests.
 

@@ -7,6 +7,7 @@ from array import array
 from pygame import Vector3
 
 from ..game.people import Horse
+from .far import _boat, _cart
 from .mesh import MeshBuilder
 from .stage import Mesh, Stage, placed
 
@@ -43,7 +44,11 @@ def _body(color) -> MeshBuilder:
 
 class Horses:
     def __init__(self, stage: Stage) -> None:
-        self._parts = []
+        self._parts, self._boats = [], {}
+        for key, build in (("cart", _cart), ("canoe", _boat)):
+            m = MeshBuilder()
+            build(m)
+            self._boats[key] = Mesh(stage, m)
         for color in COATS:
             thigh, shin = MeshBuilder(), MeshBuilder()
             thigh.cone((0, 0.08, 0), (0, -0.48, 0), 0.125, 0.060, color, 0, 7)
@@ -52,8 +57,12 @@ class Horses:
             self._parts.append(tuple(Mesh(stage, m) for m in (_body(color), thigh, shin)))
 
     def place(self, horses: list[Horse]) -> None:
+        boats = {key: array("f") for key in self._boats}
         data = [(array("f"), array("f"), array("f")) for _ in COATS]
         for horse in horses:
+            if horse.kind != "horse":
+                self._rolls(horse, boats)
+                continue
             body, thighs, shins = data[horse.color % len(COATS)]
             way = Vector3(0, 0, -1) if horse.alone == 0 else Vector3(0.35 if horse.place.x > 0 else -0.35, 0, -1).normalize()
             side = way.cross(Vector3(0, 1, 0))
@@ -71,6 +80,16 @@ class Horses:
         for meshes, arrays in zip(self._parts, data):
             for mesh, values in zip(meshes, arrays):
                 mesh.place(values)
+        for key, mesh in self._boats.items():
+            mesh.place(boats[key])
+
+    @staticmethod
+    def _rolls(horse: Horse, data: dict) -> None:
+        """Carts and boats; when they are alone, they lean over."""
+        a = min(1.2, horse.alone * 1.3) * (1 if horse.place.x > 0 else -1) + 0.03 * math.sin(horse.phase * math.tau)
+        c, s = math.cos(a), math.sin(a)
+        lift = 0.0 if horse.kind == "cart" else horse.lift - 0.10
+        data[horse.kind].extend(placed(horse.place + Vector3(0, lift, 0), (0, 0, -1), (s, c, 0), (c, -s, 0)))
 
     @staticmethod
     def _leg(data: array, start: Vector3, forward: Vector3, up: Vector3, side: Vector3, angle: float) -> Vector3:
@@ -81,11 +100,11 @@ class Horses:
         return -own_up
 
     def draw(self) -> None:
-        for meshes in self._parts:
+        for meshes in (*self._parts, self._boats.values()):
             for mesh in meshes:
                 mesh.draw()
 
     def draw_shadow(self) -> None:
-        for meshes in self._parts:
+        for meshes in (*self._parts, self._boats.values()):
             for mesh in meshes:
                 mesh.draw_shadow()

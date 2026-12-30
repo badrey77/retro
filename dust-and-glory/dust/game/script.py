@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .missiles import Hazard
 from .people import Role
 from .ride import Key
 from .town import ROOF
@@ -19,6 +20,8 @@ class Scene:
     light: str = "noon"
     goal: str = ""                 # something that has to be blown up before it goes on
     hint: str = ""
+    look: str = ""                 # "lamp", "sand", "storm": hard to see; "scope", "gatling": another gun
+    hazards: tuple[tuple[Hazard, ...], ...] = ()       # for each wave
 
 
 def bad(outfit: str, place, start=None, how: str = "run", after: float = 0.0, aim: float = 2.6, **more) -> Role:

@@ -42,8 +42,9 @@ def shaded(color, by: int) -> tuple:
 class Outfit:
     """What somebody wears."""
 
-    def __init__(self, skin, hair, hat, coat, shirt, pants, boots=(82, 52, 38), scarf=None, is_masked: bool = False, beard: str = "", tails: bool = False, skirt: bool = False, star: bool = False, apron=None, kepi: bool = False) -> None:
-        self.kepi = kepi
+    def __init__(self, skin, hair, hat, coat, shirt, pants, boots=(82, 52, 38), scarf=None, is_masked: bool = False, beard: str = "", tails: bool = False, skirt: bool = False, star: bool = False, apron=None, kepi: bool = False, kind: str = "") -> None:
+        """kind: "lamp" on a helmet, "top" hat, or a "sheet" over everything."""
+        self.kepi, self.kind = kepi, kind
         self.skin, self.hair, self.hat, self.coat, self.shirt, self.pants, self.boots = skin, hair, hat, coat, shirt, pants, boots
         self.scarf, self.is_masked, self.beard, self.tails, self.skirt, self.star, self.apron = scarf, is_masked, beard, tails, skirt, star, apron
 
@@ -51,6 +52,12 @@ class Outfit:
         return {name: getattr(self, f"_{name}") for name in ("head", "cap", "chest", "pelvis", "upper_arm", "forearm", "hand", "thigh", "shin", "foot")}
 
     def _head(self, m: MeshBuilder) -> None:
+        if self.kind == "sheet":
+            _tube(m, [(0.33, 0.05, 0.05, -0.01), (0.30, 0.12, 0.11, -0.01), (0.20, 0.145, 0.135, 0.0), (0.05, 0.150, 0.150, 0.0), (-0.10, 0.17, 0.21, 0.0)], self.coat, 10)
+            for side in (-1, 1):
+                m.blob((0.128, 0.175, side * 0.048), 0.036, (24, 22, 30), detail=1, squash=1.4)
+            m.blob((0.142, 0.075, 0), 0.030, (24, 22, 30), detail=1, squash=1.5)
+            return
         skin, dark = self.skin, shaded(self.skin, -22)
         _tube(m, [(0.07, 0.055, 0.056, 0.0), (-0.05, 0.065, 0.068, 0.0)], dark)
         _tube(m, [(0.285, 0.05, 0.045, -0.01), (0.262, 0.094, 0.078, 0.0), (0.215, 0.108, 0.088, 0.0), (0.13, 0.106, 0.084, 0.008), (0.065, 0.086, 0.064, 0.018), (0.03, 0.055, 0.042, 0.030)], skin)
@@ -83,6 +90,17 @@ class Outfit:
             for side in (-1, 1):
                 m.prism([(0.02, 0.09, side * 0.115), (0.02, 0.09, side * 0.130), (0.15, 0.12, side * 0.150), (0.15, 0.12, side * 0.138)], [(0.02, 0.30, side * 0.105), (0.02, 0.30, side * 0.120), (0.13, 0.33, side * 0.120), (0.13, 0.33, side * 0.105)], self.hat)
             m.prism([(0.02, 0.29, -0.12), (0.02, 0.29, 0.12), (0.13, 0.32, 0.12), (0.13, 0.32, -0.12)], [(0.02, 0.33, -0.09), (0.02, 0.33, 0.09), (0.15, 0.35, 0.09), (0.15, 0.35, -0.09)], self.hat)
+            return
+        if self.kind == "lamp":
+            _tube(m, [(0.345, 0.05, 0.05, 0.0), (0.325, 0.11, 0.10, 0.0), (0.225, 0.150, 0.130, 0.0)], self.hat, 12)
+            _tube(m, [(0.232, 0.180, 0.150, 0.01), (0.212, 0.182, 0.152, 0.01)], self.hat, 12)
+            m.cone((0.10, 0.285, 0), (0.17, 0.285, 0), 0.045, 0.055, STEEL_DARK, 0, 10)
+            m.cone((0.17, 0.285, 0), (0.18, 0.285, 0), 0.048, 0.048, (255, 232, 160), 0, 10, 1.0)
+            return
+        if self.kind == "top":
+            _tube(m, [(0.560, 0.125, 0.115, 0.0), (0.540, 0.130, 0.120, 0.0), (0.225, 0.118, 0.104, 0.0)], self.hat, 12)
+            _tube(m, [(0.290, 0.124, 0.110, 0.0), (0.245, 0.122, 0.108, 0.0)], self.scarf, 12)
+            _tube(m, [(0.234, 0.205, 0.180, 0.0), (0.216, 0.205, 0.180, 0.0)], self.hat, 14)
             return
         if self.kepi:
             _tube(m, [(0.350, 0.085, 0.080, 0.012), (0.335, 0.100, 0.092, 0.012), (0.225, 0.124, 0.106, 0.0)], self.hat, 10)
@@ -193,6 +211,18 @@ OUTFITS |= {
     "preacher": Outfit(shaded(SKIN, 8), (24, 22, 26), (22, 20, 24), (26, 24, 30), (236, 234, 230), (28, 26, 32), (18, 16, 20), beard="full", tails=True)}
 
 
+
+SHEET = (222, 226, 236)
+OUTFITS |= {
+    "miner": Outfit(TAN, (62, 44, 34), (126, 98, 52), (104, 92, 78), (146, 74, 56), (74, 78, 96), (48, 38, 34), beard="full", kind="lamp"),
+    "otto": Outfit(SKIN, (190, 104, 52), (92, 92, 104), (72, 62, 60), (176, 60, 48), (62, 60, 70), (36, 32, 32), beard="full", kind="lamp"),
+    "sailor": Outfit(TAN, (74, 50, 34), (232, 230, 222), ((232, 230, 222), (52, 76, 122)), (232, 230, 222), (48, 60, 92), (34, 32, 36), kepi=True, beard="short"),
+    "gambler": Outfit(SKIN, (34, 28, 28), (44, 44, 54), (74, 116, 104), (240, 236, 224), (52, 48, 58), (28, 26, 30), scarf=(226, 184, 80), beard="long"),
+    "duval": Outfit(SKIN, (52, 40, 36), (32, 40, 70), (34, 44, 82), (240, 234, 220), (226, 220, 204), (28, 26, 30), scarf=(200, 44, 40), beard="full", tails=True, kepi=True),
+    "ghost": Outfit(SHEET, SHEET, None, SHEET, SHEET, SHEET, SHEET, skirt=True, kind="sheet"),
+    "mirage": Outfit(SKIN, (30, 24, 34), (30, 26, 38), (98, 44, 122), (240, 236, 228), (46, 40, 56), (24, 22, 28), scarf=(214, 52, 70), beard="long", tails=True, kind="top")}
+
+
 def sewn(key: str) -> Outfit:
     """What a wanted poster describes."""
     hat, scarf, coat, face = key.removeprefix("look:").split("|")
@@ -262,16 +292,16 @@ class Figures:
 
     def place(self, people: list[Person], drawn: bool = True, eye: Vector3 | None = None) -> None:
         for person in people:
-            if (person.role.outfit, "head") not in self._meshes:
-                self._sew(person.role.outfit, sewn(person.role.outfit))
+            if (person.outfit, "head") not in self._meshes:
+                self._sew(person.outfit, sewn(person.outfit))
         data, guns = {name: array("f") for name in self._meshes}, array("f")
         for person in people:
-            if person.state is State.GONE or person.state is State.WAITS and person.role.how not in ("stand", "sit"):
+            if person.is_smashed or person.state is State.GONE or person.role.how == "appear" and person.state in (State.WAITS, State.HIDES) or person.state is State.WAITS and person.role.how not in ("stand", "sit"):
                 continue
-            body, key, hands = person.body, person.role.outfit, 0
+            body, key, hands = person.body, person.outfit, 0
             is_holstered = not drawn and person.role.how == "stand" and not person.is_friend and person.role.aim == 99
             for bone in body.bones:
-                if bone.part == "hand" and hands == 1 and eye and not person.is_friend and person.state in (State.AIMS, State.SHOT) and not is_holstered:
+                if bone.part == "hand" and hands == 1 and eye and person.shows_gun and person.state in (State.AIMS, State.SHOT) and not is_holstered and not person.role.throws:
                     bone = _pointed(bone, person, eye)
                 look = placed(bone.place, bone.forward * body.size, bone.up * body.size, bone.right * body.size)
                 if (key, bone.part) in data:

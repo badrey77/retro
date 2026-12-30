@@ -25,6 +25,10 @@ HOLDS = pose(AIM, hip=(0, 0.88, 0), yaw=-8, lh=(0.34, 1.26, 0.16), rh=(0.48, 1.4
 
 CALM = pose(STAND, lh=(0.20, 1.10, -0.02), rh=(0.22, 1.14, 0.04), nod=2)
 SIT = pose(HANDS_UP, hip=(0, 0.50, 0), lh=(0.12, 1.36, -0.36), rh=(0.12, 1.36, 0.36), lf=(0.42, FLOOR, -0.12), rf=(0.42, FLOOR, 0.12))
+CARDS = pose(SIT, lh=(0.40, 0.98, -0.12), rh=(0.40, 1.00, 0.14), nod=10, lean=8)
+DRIVES = pose(STAND, lean=8, lh=(0.42, 1.10, -0.24), rh=(0.42, 1.10, 0.24))
+THROW = pose(AIM, lean=-12, rh=(-0.30, 1.62, 0.34), lh=(0.40, 1.20, -0.24))
+THROWN = pose(AIM, lean=18, rh=(0.62, 1.30, 0.14), lh=(0.00, 1.00, -0.34))
 SADDLE = pose(STAND, hip=(0, 1.56, 0), lean=8, lh=(0.34, 1.78, -0.08), rh=(0.24, 1.70, 0.24), lf=(0.16, 0.82, -0.36), rf=(0.16, 0.82, 0.36))
 SADDLE_UP = pose(SADDLE, lean=0, lh=(0.10, 2.40, -0.36), rh=(0.10, 2.40, 0.36))
 SADDLE_AIM = pose(SADDLE, lean=4, rh=(0.56, 2.04, 0.28))
