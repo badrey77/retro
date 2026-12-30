@@ -1,6 +1,6 @@
 # Retro
 
-Seven arcade games in the style of the classics, written in Python with pygame. Graphics and sounds are made by the code.
+Eight arcade games in the style of the classics, written in Python with pygame. Graphics and sounds are made by the code.
 
 | Game | What it is |
 |---|---|
@@ -11,6 +11,7 @@ Seven arcade games in the style of the classics, written in Python with pygame. 
 | [Inglorious Fighters](inglorious-fighters) | 3D fighting, one against one: six fighters, six arenas, three buttons, and a ladder of quarrelling rivals |
 | [Dust & Glory](dust-and-glory) | A shootout in the old west with the camera on rails: one story in nine chapters and thirty stages, five more modes, and an armory |
 | [Rock & Glory](rock-and-glory) | Drums in a rock band, seen from the drummer's stool: eight songs, six modes, one of them for a single hand, a drum school, and a crowd that is hard to please |
+| [Bananas & Glory](bananas-and-glory) | A 3D platformer: a monkey, five worlds from the jungle to the volcano, fifteen stages, and big animals that run after you |
 
 Every folder is a game of its own, with its own README, controls and tests.
 
