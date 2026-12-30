@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+rock-and-glory-scores.json
