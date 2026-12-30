@@ -9,13 +9,14 @@ import pygame
 from pygame import Rect, Surface, Vector3
 
 from ..audio import Cue
-from ..game import CHAPTERS, SKILLS, Shootout
+from ..game import CHAPTERS, MODES, SKILLS, STORY, Shootout
 from ..game import poses as p
 from ..game.people import Person, Role
 from ..game.props import furnish
 from ..game.ride import Key, Ride
+from ..game.shootout import Phase
 from ..scores import Entry, rank_of
-from ..ui import GOLD, INK, MUTED, draw_hint, draw_panel, draw_poster, draw_text, number
+from ..ui import GAIN, GOLD, INK, MUTED, draw_hint, draw_panel, draw_poster, draw_text, number
 from ..view.hud import draw_bars, draw_iris
 from ..view.light import EVENING
 from ..view.world import World
@@ -33,6 +34,10 @@ SIGHTS = (       # slow rides around the town
 
 
 def how_far(entry: Entry) -> str:
+    if entry.chapter == "end":
+        return "The end"
+    if entry.mode in ("survival", "time", "wanted"):
+        return f"{entry.got} caught" if entry.mode == "wanted" else f"{entry.got} stage{'s' * (entry.got != 1)}"
     return next((f"Chapter {c.number}" for c in CHAPTERS if c.key == entry.chapter), "The end")
 
 
@@ -86,7 +91,7 @@ class TitleScene(Scene):
         app.audio.around("")
 
     def _name_items(self) -> None:
-        self.menu.items = [("play", "Ride out"), ("level", f"<  {SKILLS[self.skill].name}  >"), ("chapters", "Chapters"), ("versus", "Two players"), ("best", "Best list"), ("help", "How to play"), ("quit", "Quit")]
+        self.menu.items = [("play", "Story"), ("level", f"<  {SKILLS[self.skill].name}  >"), ("modes", "More modes"), ("armory", "Armory"), ("best", "Best list"), ("help", "How to play"), ("quit", "Quit")]
 
     def handle(self, event: pygame.event.Event) -> None:
         turn = 0
@@ -99,14 +104,14 @@ class TitleScene(Scene):
             self.skill = (self.skill + turn) % len(SKILLS)
             self._name_items()
         if chosen == "play":
-            from .chapter import StoryScene
-            self.app.scenes.reset(StoryScene(self.app, self.skill, 1))
-        elif chosen == "chapters":
-            from .chapter import ChaptersScene
-            self.app.scenes.reset(ChaptersScene(self.app, self.skill))
-        elif chosen == "versus":
-            from .duel import VersusScene
-            self.app.scenes.reset(VersusScene(self.app))
+            from .chapter import set_out
+            set_out(self.app, self.skill, STORY)
+        elif chosen == "modes":
+            self.app.scenes.reset(ModesScene(self.app, self.skill))
+        elif chosen == "armory":
+            from .armory import ArmoryScene
+            app, skill = self.app, self.skill
+            app.scenes.reset(ArmoryScene(app, lambda: app.scenes.reset(TitleScene(app, skill))))
         elif chosen == "best":
             self.app.scenes.push(BestScene(self.app))
         elif chosen == "help":
@@ -133,7 +138,72 @@ class TitleScene(Scene):
         self.menu.draw(target)
         book = self.app.scores
         if book.entries:
-            draw_poster(target, f"Best: {book.entries[0].name}  {number(book.entries[0].points)}  {how_far(book.entries[0])}", (640, 692), 24, INK)
+            best = book.entries[0]
+            draw_poster(target, f"Best: {best.name}  {number(best.points)}  {title_of(best.mode)}", (640, 692), 24, INK)
+
+
+def title_of(mode: str) -> str:
+    return next((m.title for m in MODES if m.key == mode), "")
+
+
+class ModesScene(Scene):
+    """Everything apart from the story."""
+
+    def __init__(self, app: "Application", skill: int = 1) -> None:
+        super().__init__(app)
+        self.skill, self.at, self._time = skill, 0, 0.0
+        self.rows = [(m.key, m.title, m.text) for m in MODES if m is not STORY] + [("versus", "Two players", "One bell and two buttons, on one machine. First to three.")]
+        self.world, self._props, self._ride = World(app.stage), furnish(), Ride(SIGHTS[2])
+
+    def rect(self, i: int) -> Rect:
+        return Rect(150, 100 + i * 108, 980, 98)
+
+    def handle(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_UP, pygame.K_DOWN):
+                self.at = (self.at + (1 if event.key == pygame.K_DOWN else -1)) % len(self.rows)
+            elif event.key in ENTER:
+                self.start()
+            elif event.key == pygame.K_ESCAPE:
+                self.app.scenes.reset(TitleScene(self.app, self.skill))
+        elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+            over = next((i for i in range(len(self.rows)) if self.rect(i).collidepoint(event.pos)), None)
+            if over is None:
+                return
+            if over != self.at:
+                self.at = over
+                self.app.audio.play(Cue.MOVE)
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.app.audio.play(Cue.CONFIRM)
+                self.start()
+
+    def start(self) -> None:
+        key = self.rows[self.at][0]
+        if key == "versus":
+            from .duel import VersusScene
+            self.app.scenes.reset(VersusScene(self.app))
+        else:
+            from .chapter import set_out
+            set_out(self.app, self.skill, next(m for m in MODES if m.key == key))
+
+    def update(self, dt: float) -> None:
+        self._time += dt
+        self.world.look(self._ride.view(min(self._time, self._ride.seconds)))
+        self.world.update(dt)
+
+    def draw(self, target: Surface) -> None:
+        self.world.draw([], self._props)
+        draw_poster(target, "More modes", (640, 50), 50, GOLD)
+        for i, (key, title, text) in enumerate(self.rows):
+            rect, best = self.rect(i), self.app.scores.best_of(key)
+            draw_panel(target, rect, 245 if i == self.at else 195)
+            if i == self.at:
+                pygame.draw.rect(target, GOLD, rect, 3, border_radius=10)
+            draw_poster(target, title, (rect.x + 24, rect.y + 32), 34, GOLD if i == self.at else INK, "midleft")
+            draw_text(target, text, (rect.x + 28, rect.y + 58), 21, INK)
+            if best:
+                draw_text(target, f"{best[0].name}  {number(best[0].points)}", (rect.right - 24, rect.y + 16), 24, GAIN, "topright", True)
+        draw_hint(target, self.app.pads.hint("Click or Enter: begin   Esc: back", "{A}: begin   {B}: back"))
 
 
 class _Page(Scene):
@@ -141,6 +211,7 @@ class _Page(Scene):
     is_overlay = True
     freezes_below = False
     title = ""
+    hint = "Click or Esc: back", "{B}: back"
 
     def handle(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN and event.key in (*ENTER, pygame.K_ESCAPE, pygame.K_SPACE) or event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -150,7 +221,7 @@ class _Page(Scene):
         draw_panel(target, Rect(190, 40, 900, 620), 232)
         draw_poster(target, self.title, (640, 92), 54, GOLD)
         self.fill(target)
-        draw_hint(target, self.app.pads.hint("Click or Esc: back", "{B}: back"))
+        draw_hint(target, self.app.pads.hint(*self.hint))
 
     def fill(self, target: Surface) -> None: ...
 
@@ -165,26 +236,27 @@ class HelpScene(_Page):
             draw_text(target, what, (260, 146 + i * 34), 24, GOLD, bold=True)
             draw_text(target, how, (400, 146 + i * 34), 24, INK)
         tips = (
-                "A ring closes around everybody who aims at you. When it is red, he fires. Look for the reddest one first.",
-                "Head 300, body 100. The gun out of the hand 500: he gives up. A hat brings 200, but he is still there.",
-                "Dynamite, cannonballs and rocks can be shot in the air. The hint at the start of a stage tells what is new there.",
+                "A ring closes around everybody who aims at you. The reddest one fires first.",
+                "Head 300, body 100. The gun out of the hand 500: he gives up. A hat 200.",
+                "Dynamite, cannonballs and rocks can be shot in the air.",
                 "Four in a row without a miss raise the multiplier, up to five times.",
                 "People with their hands up are friends. Hitting one costs a life and 1000 points.",
-                "Red boxes explode. The lamp in the saloon hangs on one rope. A golden horseshoe is a life.",
-                "In a duel: keep the cross in the holster at the bottom until the bell, then draw. A twitch is not a bell.",
-                "Wanted: compare hat, scarf, coat and face with the poster. Alive pays three times as much.")
+                "Red boxes explode. A golden horseshoe is a life.",
+                "In a duel: keep the cross in the holster at the bottom until the bell.",
+                "Wanted: compare everybody with the poster. Alive pays three times as much.",
+                "A ride has three continues. Points pay for guns and upgrades in the armory.")
         from ..ui import wrapped
-        y = 292
+        y = 286
         for tip in tips:
-            pygame.draw.circle(target, GOLD, (262, y + 13), 4)
-            for line in wrapped(tip, 21, 740):
-                draw_text(target, line, (282, y), 21, INK)
-                y += 26
-            y += 6
+            pygame.draw.circle(target, GOLD, (262, y + 12), 4)
+            for line in wrapped(tip, 20, 790):
+                draw_text(target, line, (282, y), 20, INK)
+                y += 24
+            y += 5
 
 
-def draw_best(target: Surface, book, mark: Entry | None = None, name: str = "", top: int = 150) -> None:
-    entries = book.best
+def draw_best(target: Surface, book, mark: Entry | None = None, name: str = "", top: int = 150, mode: str = "arcade") -> None:
+    entries = book.best_of(mode)
     for x, text, anchor in ((300, "Name", "topleft"), (570, "Points", "topright"), (690, "Hits", "topright"), (740, "Level", "topleft"), (890, "Got to", "topleft")):
         draw_text(target, text, (x, top), 20, MUTED, anchor)
     for i in range(book.ROWS):
@@ -203,10 +275,37 @@ def draw_best(target: Surface, book, mark: Entry | None = None, name: str = "", 
 
 
 class BestScene(_Page):
+    """One list for each mode."""
     title = "Best list"
 
+    def __init__(self, app: "Application", at: int | None = None) -> None:
+        super().__init__(app)
+        books = [bool(app.scores.best_of(m.key)) for m in MODES]
+        self.at = at if at is not None else books.index(True) if any(books) else 0
+
+    def tab(self, i: int) -> Rect:
+        return Rect(212 + i * 172, 124, 166, 38)
+
+    def handle(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+            self.at = (self.at + (1 if event.key == pygame.K_RIGHT else -1)) % len(MODES)
+            return
+        over = next((i for i in range(len(MODES)) if self.tab(i).collidepoint(event.pos)), None) if event.type == pygame.MOUSEBUTTONDOWN else None
+        if over is None:
+            super().handle(event)
+        else:
+            self.at = over
+            self.app.audio.play(Cue.MOVE)
+
+    hint = "Left and right: other lists   Click or Esc: back", "Left and right: other lists   {B}: back"
+
     def fill(self, target: Surface) -> None:
-        draw_best(target, self.app.scores)
+        for i, mode in enumerate(MODES):
+            draw_panel(target, self.tab(i), 255)
+            if i == self.at:
+                pygame.draw.rect(target, GOLD, self.tab(i), 2, border_radius=10)
+            draw_text(target, mode.title, self.tab(i).center, 21, GOLD if i == self.at else MUTED, "center", True)
+        draw_best(target, self.app.scores, top=178, mode=MODES[self.at].key)
 
 
 class PauseScene(Scene):
@@ -246,10 +345,18 @@ class ResultScene(Scene):
         self.hero = Person(Role("sheriff", (1.0, 0, -29.6), how="stand"))
         self.hero.way, self.hero.pose = Vector3(0.45, 0, 1).normalize(), p.pose(p.STAND, lh=(0.05, 1.0, -0.30), le=(-0.6, 0, -1), yaw=-10)
         skill = SKILLS.index(game.skill)
-        self.entry = app.scores.submit(game.points, round(100 * game.tally.accuracy), skill, "end" if is_won else game.chapter.key)
+        self.entry = app.scores.submit(game.points, round(100 * game.tally.accuracy), skill, "end" if is_won else game.chapter.key, game.mode.key, self._got())
         self._skill = skill
+        self.pay = game.take_pay()
+        app.scores.earn(self.pay)
         app.audio.tune("ride")
         app.audio.around("")
+
+    def _got(self) -> int:
+        """Stages that were finished."""
+        game = self.game
+        before = game.mode.chapters[:game.mode.chapters.index(game.chapter.key)] if game.chapter.key in game.mode.chapters else ()
+        return sum(len(c.scenes) if game.mode.clock else c.stages for c in CHAPTERS if c.key in before) + (len(game.scenes) if game.phase is Phase.DONE else max(0, game.scene_at))
 
     def handle(self, event: pygame.event.Event) -> None:
         if self._time > 0.8 and (event.type == pygame.KEYDOWN and event.key in (*ENTER, pygame.K_ESCAPE, pygame.K_SPACE) or event.type == pygame.MOUSEBUTTONDOWN and event.button == 1):
@@ -273,19 +380,22 @@ class ResultScene(Scene):
         draw_poster(target, self.game.chapter.won if self.is_won else self.game.chapter.lost, (rect.centerx, 112), 42, GOLD if self.is_won else INK)
         accuracy = [("Accuracy", f"{round(100 * tally.accuracy)} %")] if tally.shots else []
         rows = [*accuracy, ("Bullseyes", str(tally.heads)), ("Guns shot out of hands", str(tally.hands)), ("Hats", str(tally.hats)), ("Things", str(tally.things)), ("Friends hit", str(tally.friends))] if tally.shots else []
-        if tally.bounties:
+        if tally.shots and self.game.mode.key != "arcade":
+            rows.append(("Perfect stages", str(tally.perfect)))
+        if tally.bounties and self.game.mode.key != "survival":
             rows.append(("Taken alive", f"{tally.caught} of {tally.bounties}"))
         if tally.fastest:
             rows.append(("Fastest duel", f"{tally.fastest:.2f} s"))
         for i, (what, value) in enumerate(rows):
             if self._time > 0.7 + i * 0.16:
-                y = 158 + i * 37
+                y = 152 + i * (37 if len(rows) < 9 else 33)
                 draw_text(target, what, (100, y), 26, MUTED)
                 draw_text(target, value, (580, y), 28, INK, "topright", True)
         if self._time > 2.0:
             draw_poster(target, number(self.game.points), (rect.centerx, 486), 66, GOLD)
             draw_text(target, "They call you", (rect.centerx, 540), 24, MUTED, "center")
             draw_poster(target, rank_of(self.game.points / tally.par), (rect.centerx, 588), 50, INK)
+        draw_text(target, f"In your purse: ${number(self.app.scores.locker.money)}", (rect.centerx, 628), 20, GAIN, "center", True)
         draw_hint(target, self.app.pads.hint("Click or Enter: go on", "{A}: go on"))
 
 
@@ -351,8 +461,8 @@ class NameScene(Scene):
 
     def draw(self, target: Surface) -> None:
         draw_panel(target, Rect(190, 24, 900, 560), 232)
-        draw_poster(target, "Best list", (640, 70), 46, GOLD)
-        draw_best(target, self.app.scores, self._entry, self.name, 116)
+        draw_poster(target, f"Best list: {title_of(self._entry.mode)}", (640, 70), 46, GOLD)
+        draw_best(target, self.app.scores, self._entry, self.name, 116, self._entry.mode)
         if self.is_signed:
             draw_poster(target, f"The west remembers {self.name}", (640, 640), 38, GOLD)
             return

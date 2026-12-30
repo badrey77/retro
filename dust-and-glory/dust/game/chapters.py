@@ -24,10 +24,11 @@ class Chapter:
     lost: str = "Not today"
     par: float = 1.0                        # how many points a good day brings, compared to Redwater
     posters: tuple[Poster, ...] = ()        # one for each scene
+    is_mixed: bool = False                  # stages from everywhere, with cuts between them
 
     @property
     def number(self) -> int:
-        return next(i for i, c in enumerate(CHAPTERS, 1) if c.key == self.key)
+        return next((i for i, c in enumerate(CHAPTERS, 1) if c.key == self.key), 0)
 
     @property
     def stages(self) -> int:

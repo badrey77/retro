@@ -223,28 +223,81 @@ OUTFITS |= {
     "mirage": Outfit(SKIN, (30, 24, 34), (30, 26, 38), (98, 44, 122), (240, 236, 228), (46, 40, 56), (24, 22, 28), scarf=(214, 52, 70), beard="long", tails=True, kind="top")}
 
 
+OUTFITS |= {
+    "belle": Outfit(SKIN, (156, 62, 34), (236, 226, 200), (46, 104, 92), (244, 238, 222), (46, 104, 92), skirt=True),
+    "marshal": Outfit(SKIN, (156, 62, 34), (236, 226, 200), (46, 104, 92), (244, 238, 222), (46, 104, 92), skirt=True, star=True),
+    "judge": Outfit(shaded(SKIN, 6), (214, 210, 204), (30, 28, 34), (44, 36, 46), (244, 240, 230), (40, 36, 44), (24, 22, 26), scarf=(120, 30, 38), beard="full", tails=True, kind="top"),
+    "jailed": Outfit(shaded(SKIN, 6), (214, 210, 204), None, STRIPES, STRIPES, STRIPES, (60, 44, 36), beard="full")}
+
+
 def sewn(key: str) -> Outfit:
     """What a wanted poster describes."""
     hat, scarf, coat, face = key.removeprefix("look:").split("|")
     return Outfit(SKIN, (84, 56, 36), bounty.HATS[hat], bounty.COATS[coat], (214, 204, 182), (88, 84, 92), scarf=bounty.SCARVES[scarf], beard=bounty.FACES[face], tails=True)
 
 
-def gun_mesh(m: MeshBuilder) -> None:
-    """The barrel points along x, the grip down. As long as a hand and a half."""
-    m.cone((0.075, 0.052, 0), (0.300, 0.052, 0), 0.0135, 0.0125, STEEL, 0, 8)
-    m.box((0.075, 0.026, -0.008), (0.285, 0.040, 0.008), STEEL_DARK)
-    m.box((0.288, 0.062, -0.003), (0.298, 0.078, 0.003), STEEL_DARK)
-    m.box((-0.022, 0.012, -0.014), (0.082, 0.030, 0.014), STEEL)
-    m.box((-0.022, 0.030, -0.012), (0.004, 0.082, 0.012), STEEL)
-    m.box((0.004, 0.074, -0.009), (0.080, 0.084, 0.009), STEEL)
-    m.cone((0.008, 0.050, 0), (0.072, 0.050, 0), 0.029, 0.029, STEEL_DARK, 0, 12)
+def gun_mesh(m: MeshBuilder, end: float = 0.300, thick: float = 1.0, steel=STEEL, dark=STEEL_DARK, trim=GOLD, wood=(134, 76, 42), rib: bool = False) -> None:
+    """The barrel points along x, the grip down. As long as a hand and a half. end: of the barrel; thick: of barrel and drum."""
+    m.cone((0.075, 0.052, 0), (end, 0.052, 0), 0.0135 * thick, 0.0125 * thick, steel, 0, 8)
+    m.box((0.075, 0.026, -0.008), (end - 0.015, 0.040, 0.008), dark)
+    m.box((end - 0.012, 0.062, -0.003), (end - 0.002, 0.066 + 0.012 * thick, 0.003), dark)
+    if rib:
+        m.box((0.070, 0.064, -0.006), (end - 0.004, 0.074, 0.006), steel)
+        m.cone((0.074, 0.030, -0.018), (0.074, 0.030, 0.018), 0.010, 0.010, trim, 0, 8)
+    m.box((-0.022, 0.012, -0.014), (0.082, 0.030, 0.014), trim if thick > 1.1 else steel)
+    m.box((-0.022, 0.030, -0.012), (0.004, 0.082, 0.012), steel)
+    m.box((0.004, 0.056 + 0.018 * thick, -0.009), (0.080, 0.066 + 0.018 * thick, 0.009), steel)
+    drum = 0.029 * (1 + (thick - 1) * 0.7)
+    m.cone((0.008, 0.050, 0), (0.072, 0.050, 0), drum, drum, dark, 0, 12)
     for i in range(6):
         a = i * math.tau / 6
-        m.cone((0.004, 0.050 + 0.018 * math.cos(a), 0.018 * math.sin(a)), (0.008, 0.050 + 0.018 * math.cos(a), 0.018 * math.sin(a)), 0.0065, 0.0065, GOLD, 0, 6)
-    m.prism([(-0.040, 0.070, -0.006), (-0.020, 0.070, -0.006), (-0.020, 0.070, 0.006), (-0.040, 0.070, 0.006)], [(-0.056, 0.104, -0.006), (-0.040, 0.100, -0.006), (-0.040, 0.100, 0.006), (-0.056, 0.104, 0.006)], STEEL_DARK)
+        m.cone((0.004, 0.050 + 0.62 * drum * math.cos(a), 0.62 * drum * math.sin(a)), (0.008, 0.050 + 0.62 * drum * math.cos(a), 0.62 * drum * math.sin(a)), 0.0065, 0.0065, GOLD, 0, 6)
+    m.prism([(-0.040, 0.070, -0.006), (-0.020, 0.070, -0.006), (-0.020, 0.070, 0.006), (-0.040, 0.070, 0.006)], [(-0.056, 0.104, -0.006), (-0.040, 0.100, -0.006), (-0.040, 0.100, 0.006), (-0.056, 0.104, 0.006)], dark)
+    _grip(m, trim, wood)
+
+
+def _grip(m: MeshBuilder, trim, wood) -> None:
     for a, b in (((0.018, 0.012), (0.020, -0.014)), ((0.020, -0.014), (0.050, -0.016)), ((0.050, -0.016), (0.062, 0.012))):
-        m.cone((*a, 0), (*b, 0), 0.0035, 0.0035, GOLD, 0, 5)
-    m.prism([(-0.082, -0.092, -0.017), (-0.036, -0.100, -0.017), (-0.036, -0.100, 0.017), (-0.082, -0.092, 0.017)], [(-0.026, 0.034, -0.013), (0.010, 0.016, -0.013), (0.010, 0.016, 0.013), (-0.026, 0.034, 0.013)], (134, 76, 42))
+        m.cone((*a, 0), (*b, 0), 0.0035, 0.0035, trim, 0, 5)
+    m.prism([(-0.082, -0.092, -0.017), (-0.036, -0.100, -0.017), (-0.036, -0.100, 0.017), (-0.082, -0.092, 0.017)], [(-0.026, 0.034, -0.013), (0.010, 0.016, -0.013), (0.010, 0.016, 0.013), (-0.026, 0.034, 0.013)], wood)
+
+
+def _coach_mesh(m: MeshBuilder) -> None:
+    """Two barrels side by side, cut short."""
+    wood = (112, 62, 36)
+    for side in (-1, 1):
+        m.cone((0.060, 0.052, side * 0.0175), (0.430, 0.050, side * 0.0165), 0.0185, 0.0165, STEEL_DARK, 0, 10)
+        m.cone((0.430, 0.050, side * 0.0165), (0.432, 0.050, side * 0.0165), 0.0115, 0.0115, BLACK, 0, 8)
+        m.prism([(-0.030, 0.066, side * 0.012 - 0.004), (-0.012, 0.066, side * 0.012 - 0.004), (-0.012, 0.066, side * 0.012 + 0.004), (-0.030, 0.066, side * 0.012 + 0.004)], [(-0.050, 0.098, side * 0.014 - 0.004), (-0.036, 0.096, side * 0.014 - 0.004), (-0.036, 0.096, side * 0.014 + 0.004), (-0.050, 0.098, side * 0.014 + 0.004)], STEEL)
+    m.box((0.070, 0.064, -0.004), (0.425, 0.072, 0.004), STEEL)
+    m.blob((0.420, 0.075, 0), 0.005, GOLD, detail=0)
+    m.box((-0.024, 0.014, -0.026), (0.070, 0.074, 0.026), STEEL)
+    m.box((0.090, 0.012, -0.024), (0.260, 0.036, 0.024), wood, narrower=0.004)
+    _grip(m, STEEL, wood)
+
+
+def _yellow_mesh(m: MeshBuilder) -> None:
+    """Brass between a long barrel and a short stock."""
+    wood = (142, 78, 40)
+    m.cone((0.130, 0.060, 0), (0.560, 0.060, 0), 0.0130, 0.0120, (84, 92, 116), 0, 8)
+    m.cone((0.130, 0.034, 0), (0.535, 0.034, 0), 0.0105, 0.0105, (84, 92, 116), 0, 8)
+    m.box((0.548, 0.070, -0.003), (0.556, 0.084, 0.003), GOLD)
+    m.box((-0.026, 0.010, -0.016), (0.150, 0.080, 0.016), GOLD)
+    m.box((0.040, 0.030, 0.016), (0.090, 0.050, 0.019), (150, 112, 48))
+    m.box((0.150, 0.020, -0.017), (0.330, 0.052, 0.017), wood, narrower=0.003)
+    m.box((0.330, 0.020, -0.018), (0.342, 0.070, 0.018), GOLD)
+    m.prism([(-0.036, 0.074, -0.005), (-0.018, 0.074, -0.005), (-0.018, 0.074, 0.005), (-0.036, 0.074, 0.005)], [(-0.052, 0.104, -0.005), (-0.038, 0.102, -0.005), (-0.038, 0.102, 0.005), (-0.052, 0.104, 0.005)], STEEL_DARK)
+    for a, b in (((0.052, 0.010), (0.040, -0.040)), ((0.040, -0.040), (-0.010, -0.075)), ((-0.010, -0.075), (-0.040, -0.060))):
+        m.cone((*a, 0), (*b, 0), 0.0045, 0.0045, STEEL_DARK, 0, 5)
+    _grip(m, GOLD, wood)
+
+
+# how each gun is built, and how far in front its muzzle is
+ARM_LOOKS = {
+    "colt": (gun_mesh, 0.33), "schofield": (lambda m: gun_mesh(m, 0.330, 1.0, (190, 194, 204), (126, 130, 144), STEEL, (58, 40, 34), True), 0.35),
+    "navies": (lambda m: gun_mesh(m, 0.320, 0.95, (84, 92, 116), (58, 62, 82), GOLD, (232, 222, 196)), 0.34),
+    "dragoon": (lambda m: gun_mesh(m, 0.375, 1.45, (104, 104, 112), (66, 66, 76), GOLD, (92, 50, 30)), 0.40),
+    "coach": (_coach_mesh, 0.45), "yellow": (_yellow_mesh, 0.58)}
 
 
 def held_gun_mesh(m: MeshBuilder) -> None:
@@ -302,7 +355,7 @@ class Figures:
             is_holstered = not drawn and person.role.how == "stand" and not person.is_friend and person.role.aim == 99
             for bone in body.bones:
                 if bone.part == "hand" and hands == 1 and eye and person.shows_gun and person.state in (State.AIMS, State.SHOT) and not is_holstered and not person.role.throws:
-                    bone = _pointed(bone, person, eye)
+                    bone = _pointed(bone, person, getattr(person, "target", None) or eye)
                 look = placed(bone.place, bone.forward * body.size, bone.up * body.size, bone.right * body.size)
                 if (key, bone.part) in data:
                     data[key, bone.part].extend(look)

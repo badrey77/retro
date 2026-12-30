@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from .armory import PLAIN, Loadout
+
 
 class Revolver:
-    ROOM = 6
-    PAUSE, RELOAD = 0.13, 0.62       # seconds
     is_automatic = False             # goes on as long as the trigger is held
 
-    def __init__(self) -> None:
+    def __init__(self, loadout: Loadout = PLAIN) -> None:
+        self.arm, self.ROOM = loadout.arm.key, loadout.room
+        self.PAUSE, self.RELOAD = loadout.arm.pause, loadout.reload       # seconds
+        self.power, self.sight, self.spread = loadout.power, loadout.sight, loadout.arm.spread
         self.bullets = self.ROOM
         self.wait = 0.0
         self.loading = 0.0           # seconds left
@@ -42,17 +45,19 @@ class Revolver:
 
 
 class Rifle(Revolver):
-    PAUSE, RELOAD = 0.55, 1.1
+    def __init__(self) -> None:
+        super().__init__()
+        self.PAUSE, self.RELOAD = 0.55, 1.1
 
 
 class Gatling(Revolver):
     """Never empty, but it gets hot."""
-    PAUSE = 0.085
     HEATS, COOLS, COLD = 0.030, 0.42, 0.35
     is_automatic = True
 
     def __init__(self) -> None:
         super().__init__()
+        self.PAUSE = 0.085
         self.heat, self.is_hot = 0.0, False
 
     def update(self, dt: float) -> bool:

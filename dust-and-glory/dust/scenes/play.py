@@ -10,7 +10,7 @@ from pygame import Rect, Surface, Vector3
 
 from ..announcer import CONTINUE, NUMBERS, OVER
 from ..audio import Cue
-from ..game import REDWATER, CueEvent, Chapter, Person, Phase, Role, Shootout
+from ..game import ARCADE, REDWATER, CueEvent, Chapter, Mode, Person, Phase, Role, Shootout
 from ..game import poses
 from ..game.ride import View
 from ..gamepad import A, B, BACK, LB, RB, START, X
@@ -104,15 +104,18 @@ class PlayScene(GunScene):
     TUNES = {"prison": "night", "mine": "night", "shaft": "charge", "river": "ragtime", "ghost": "night", "siege": "charge"}
     ZOOM, TURN = 13.0, (17.0, 10.0)       # degrees: of a scope, and how far it turns to each side
 
-    def __init__(self, app: "Application", skill: int = 1, chapter: Chapter = REDWATER, before: Shootout | None = None) -> None:
+    def __init__(self, app: "Application", skill: int = 1, chapter: Chapter = REDWATER, before: Shootout | None = None, mode: Mode = ARCADE) -> None:
         super().__init__(app)
-        self.skill, self.game, self.world = skill, Shootout(skill, chapter, before), World(app.stage, place=chapter.scenes[0].place)
+        self.skill, self.game, self.world = skill, Shootout(skill, chapter, before, mode, app.scores.locker.loadout), World(app.stage, place=chapter.scenes[0].place)
         self.hud = Hud(self.game)
         self._drawn, self._black = 0.0, 1.0        # the gun, the fade
         self._end = 0.0
         self._cut = None
         self._scoped = 0.0          # 1 while the player looks through the scope
         self._show()
+
+    def on_exit(self) -> None:
+        self.app.scores.earn(self.game.take_pay())
 
     @property
     def slowness(self) -> float:
@@ -131,6 +134,7 @@ class PlayScene(GunScene):
         return (640.0, 360.0) if self._scoped > 0.5 else self.app.mouse
 
     def fire(self) -> None:
+        self.world.turn = self.game.gun.bullets
         self.game.fire(self.world.eye.place, self.world.ray(*((0.0, 0.0) if self._scoped > 0.5 else self.aim)))
         self._show()
 
@@ -140,7 +144,7 @@ class PlayScene(GunScene):
 
     @property
     def _skip_to(self) -> float:
-        return self.game._ride.seconds - 1.4
+        return self.game._ride.seconds - 1.4 if not self.game.chapter.is_mixed else 0.0
 
     def skip(self) -> None:
         self.game.phase_time = max(self.game.phase_time, self._skip_to)
@@ -155,7 +159,9 @@ class PlayScene(GunScene):
     def _enter(self) -> None:
         """The next part, perhaps at another place."""
         scene, at = self.game.scene, self.game.scene_at
-        if (self.world.place, self.world.mood) != (scene.place, scene.light) and at or at and self.game.chapter.posters:
+        self.app.scores.earn(self.game.take_pay())
+        self.world.arm = self.app.audio.arm = self.game.gun.arm
+        if (self.world.place, self.world.mood) != (scene.place, scene.light) and at or at and (self.game.chapter.posters or self.game.chapter.is_mixed):
             self._black = 1.0
         self.world.enter(scene.place, scene.light, scene.look)
         self.app.audio.is_rapid = scene.look == "gatling"
@@ -251,6 +257,7 @@ class ContinueScene(Scene):
     """Nine seconds to get up again."""
     is_overlay = True
     cues: dict = {}
+    READY = 0.7         # the last shots of a hectic moment do not count
     pad_keys = {A: pygame.K_RETURN, START: pygame.K_RETURN, RB: pygame.K_RETURN, B: pygame.K_ESCAPE, BACK: pygame.K_ESCAPE}
 
     def __init__(self, app: "Application", game: Shootout, on_yes: Callable[[], None]) -> None:
@@ -259,7 +266,10 @@ class ContinueScene(Scene):
         self.time, self._said, self._over = 0.0, 10, -1.0
         app.audio.tune("")
         app.audio.announcer.hush()
-        app.audio.announcer.say(CONTINUE)
+        if game.continues > 0:
+            app.audio.announcer.say(CONTINUE)
+        else:
+            self._lose()
 
     @property
     def count(self) -> int:
@@ -268,7 +278,7 @@ class ContinueScene(Scene):
     def handle(self, event: pygame.event.Event) -> None:
         is_yes = event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) or event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
         is_no = event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
-        if self.time < 0.7:         # the last shots of a hectic moment do not count
+        if self.time < self.READY:
             return
         if self._over >= 0:
             if (is_yes or is_no) and self._over > 0.6:
@@ -307,11 +317,13 @@ class ContinueScene(Scene):
         shade.fill((40, 8, 4, 150))
         target.blit(shade, (0, 0))
         if self._over >= 0:
-            draw_poster(target, "Game over", (640, 340), 110, BLOOD)
+            draw_poster(target, "Time is up" if self._game.mode.clock else "Game over", (640, 340), 110, BLOOD)
             return
         draw_panel(target, Rect(390, 170, 500, 360), 215)
         draw_poster(target, "Continue?", (640, 230), 58, INK)
         t = (self.time - 1.2) / 1.05 % 1 if self.time > 1.2 else 1
         draw_poster(target, str(max(1, self.count)), (640, 350), 130 if t > 0.2 else 150, GOLD)
-        draw_poster(target, "for half of your points", (640, 470), 28, INK)
+        draw_poster(target, "for half of your points", (640, 458), 28, INK)
+        left = self._game.continues
+        draw_poster(target, "The last one" if left == 1 else f"{left} left", (640, 500), 26, GOLD if left > 1 else BLOOD)
         draw_hint(target, self.app.pads.hint("Click or Enter: get up again   Esc: give up", "{A}: get up again   {B}: give up"))

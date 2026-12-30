@@ -6,9 +6,9 @@ import math
 import pygame
 from pygame import Rect, Surface, Vector3
 
-from ..game import STAGES, BreakEvent, CatchEvent, CueEvent, HitEvent, Phase, Shootout, State
+from ..game import CHAPTERS, STAGES, BreakEvent, CatchEvent, CueEvent, HitEvent, Phase, Shootout, State, TimeEvent
 from ..icon import paint_star
-from ..ui import BLOOD, GOLD, INK, MUTED, draw_panel, draw_poster, draw_text, number, text_width, wrapped
+from ..ui import BLOOD, GAIN, GOLD, INK, MUTED, draw_panel, draw_poster, draw_text, number, text_width, wrapped
 from .stage import Eye
 
 DARK, BRASS, BRASS_LIGHT, LEAD = (40, 24, 16), (206, 152, 62), (246, 206, 112), (168, 120, 92)
@@ -58,9 +58,20 @@ class Hud:
         self._notes: list[list] = []       # age, place in the world, text, color, size
         self._bars, self._shown, self._wave = 1.0, 0, 9.0
         self._life = 9.0
+        self._perfect, self._gained, self._gained_time = 9.0, 0.0, 9.0       # seconds since then; of the clock
 
     def show(self, event) -> None:
-        if isinstance(event, HitEvent) and (event.points or event.note):
+        if isinstance(event, TimeEvent):
+            text = f"{event.seconds:+.1f} s".replace(".0", "")
+            if event.place:
+                self._notes.append([0.0, Vector3(event.place) + Vector3(0, 0.35, 0), text, event.note, GAIN if event.seconds > 0 else BLOOD])
+            else:
+                self._gained, self._gained_time = event.seconds, 0.0
+        elif isinstance(event, CueEvent) and event.key == "perfect":
+            self._perfect = 0.0
+        elif self._game.mode.clock and isinstance(event, (HitEvent, BreakEvent, CatchEvent)):
+            return                  # there, only seconds count
+        elif isinstance(event, HitEvent) and (event.points or event.note):
             color = BLOOD if event.points < 0 or event.part == "friend" else GOLD
             self._notes.append([0.0, Vector3(event.place) + Vector3(0, 0.35, 0), number(event.points) if event.points else "", event.note, color])
         elif isinstance(event, BreakEvent) and event.points:
@@ -72,6 +83,8 @@ class Hud:
 
     def update(self, dt: float) -> None:
         self._life += dt
+        self._perfect += dt
+        self._gained_time += dt
         goal = 0.0 if self._game.phase is Phase.FIGHT else 1.0
         self._bars += (goal - self._bars) * min(1.0, 6 * dt)
         gap = self._game.points - self._shown
@@ -96,7 +109,7 @@ class Hud:
                 if text:
                     draw_poster(target, text, (x, y), 26, color, opacity=2.2 - 2 * age)
                 if note:
-                    draw_poster(target, note, (x, y - 30), 24, INK if color == GOLD else color, opacity=2.2 - 2 * age)
+                    draw_poster(target, note, (x, y - 30), 24, INK if color in (GOLD, GAIN) else color, opacity=2.2 - 2 * age)
         draw_bars(target, self._bars)
         if game.phase is Phase.RIDE:
             self._draw_title(target)
@@ -107,6 +120,8 @@ class Hud:
         if self.poster and (game.phase is Phase.RIDE or game.wanted):
             self._draw_poster(target, game.phase is Phase.RIDE)
         self._draw_state(target)
+        if self._perfect < 2.0:
+            self._draw_perfect(target)
         if aim and game.phase in (Phase.FIGHT, Phase.RIDE):
             if game.gun.is_automatic:
                 if game.gun.is_hot:
@@ -191,10 +206,39 @@ class Hud:
         t, long = game.phase_time, max(3.0, game._ride.seconds)
         fade = min(1.0, t / 0.35, max(0.0, (long - t) / 0.4))
         if fade > 0:
-            draw_poster(target, f"Chapter {game.chapter.number}    Stage {game.stage} of {STAGES}", (640, 566), 24, INK, opacity=fade)
+            draw_poster(target, self._where(), (640, 566), 24, INK, opacity=fade)
             draw_poster(target, game.scene.title, (640, 608), 48, GOLD, opacity=fade)
-            if game.scene.hint and not game.scene.goal and fade == 1:
+            if game.scene.hint and not game.scene.goal and fade >= 0.99:
                 self._draw_note(target, game.scene.hint, 104, 780 if self.poster else 640)
+
+    def _where(self) -> str:
+        game = self._game
+        if game.chapter.key == "survival":
+            return f"Survival    Stage {game.stage}"
+        if game.chapter.is_mixed:
+            return f"{game.chapter.title}    {game.stage} of {len(game.scenes) + len(game.chapter.foes)}"
+        if game.mode.clock:
+            keys = game.mode.chapters
+            sizes = [len(c.scenes) for k in keys for c in CHAPTERS if c.key == k]
+            return f"{game.mode.title}    Stage {sum(sizes[:keys.index(game.chapter.key)]) + game.scene_at + 1} of {sum(sizes)}"
+        return f"Chapter {game.chapter.number}    Stage {game.stage} of {STAGES}"
+
+    def _draw_perfect(self, target: Surface) -> None:
+        game, t = self._game, self._perfect
+        fade = min(1.0, t * 6, (2.0 - t) * 3)
+        draw_poster(target, "Perfect!", (640, 170), round(76 + 40 * max(0.0, 0.2 - t) * 5), GOLD, opacity=fade)
+        gift = f"+{game.PERFECT:g} seconds" if game.mode.clock else "+1 000 points" + ("   +1 star" if self._life < 2.5 and game.chapter.is_mixed else "")
+        draw_poster(target, gift, (640, 232), 30, GAIN, opacity=fade)
+
+    def _draw_clock(self, target: Surface) -> None:
+        game, right = self._game, target.get_width() - 34
+        few = game.clock < 10
+        color = BLOOD if few else INK
+        size = 58 if not few or game.phase is not Phase.FIGHT else 58 + round(12 * max(0.0, (game.clock % 1) - 0.6))
+        draw_panel(target, Rect(right - 176, 16, 190, 72), 190)
+        draw_poster(target, f"{game.clock:.1f}", (right - 81, 53), size, color)
+        if self._gained_time < 1.4:
+            draw_poster(target, f"{self._gained:+g} s", (right - 81, 112), 32, GAIN if self._gained > 0 else BLOOD, opacity=2.8 - 2 * self._gained_time)
 
     @staticmethod
     def _draw_note(target: Surface, text: str, y: int, x: int = 640) -> None:
@@ -242,7 +286,9 @@ class Hud:
         draw_text(target, number(self._shown), (rect.x + 18, rect.centery), 34, GOLD, "midleft", True)
         if game.multiplier > 1:
             draw_poster(target, f"x{game.multiplier}", (rect.right + 34, rect.centery + 2), 36, (255, 150, 60))
-        for i in range(max(game.skill.lives, game.lives)):
+        if game.mode.clock:
+            self._draw_clock(target)
+        for i in range(max(game.full, game.lives) if not game.mode.clock else 0):
             grown = 1 + 0.5 * max(0.0, 0.5 - self._life) * (i == game.lives - 1)
             alive = i < game.lives
             paint_star(target, (target.get_width() - 40 - i * 42, 50), 16 * grown, GOLD if alive else (84, 66, 54), DARK)
@@ -251,9 +297,10 @@ class Hud:
             self._draw_heat(target, gun)
             return
         load = 1 - gun.loading / gun.RELOAD if gun.loading > 0 else 1.0
+        step = min(25.0, 320 / gun.ROOM)
         for i in range(gun.ROOM):
             has = i < gun.bullets if not gun.loading else i < load * gun.ROOM
-            x = right - (gun.ROOM - 1 - i) * 25
+            x = round(right - (gun.ROOM - 1 - i) * step)
             box = Rect(x - 8, y - 44, 16, 44)
             if has:
                 pygame.draw.rect(target, DARK, box.inflate(6, 6), border_radius=5)

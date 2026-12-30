@@ -62,12 +62,13 @@ class Horse:
     """Gallops along, also without its rider."""
 
     def __init__(self, place: Vector3, color: int, kind: str = "horse") -> None:
+        self.gait, self.way = 1.0, None               # 0 stands still; the way only if it is not to the north
         self.kind, self.runs_on = kind, False         # with the ground standing still, a horse runs by
         self.place, self.color, self.phase, self.alone = Vector3(place), color, place.x * 0.37 % 1.0, 0.0
 
     @property
     def lift(self) -> float:
-        return 0.07 * math.sin(self.phase * math.tau) if self.kind == "horse" else 0.42 if self.kind == "cart" else 0.10 + 0.03 * math.sin(self.phase * 3)
+        return 0.07 * self.gait * math.sin(self.phase * math.tau) if self.kind == "horse" else 0.42 if self.kind == "cart" else 0.10 + 0.03 * math.sin(self.phase * 3)
 
     def update(self, dt: float, rider: "Person | None") -> None:
         self.phase = (self.phase + dt * 2.1) % 1.0

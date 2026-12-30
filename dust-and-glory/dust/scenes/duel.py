@@ -40,6 +40,10 @@ class DuelScene(GunScene):
         self._open, self._drawn, self._age, self._heart, self._end = 0.0, 0.0, 9.0, 0.0, 0.0
         app.audio.tune("showdown")
         app.audio.around(PLACES[foe.place].sound)
+        app.audio.arm = "colt"
+
+    def on_exit(self) -> None:
+        self.app.scores.earn(self.game.take_pay())
 
     def world_props(self) -> list:
         """What stands around; nothing in the way of a bullet."""
@@ -76,7 +80,7 @@ class DuelScene(GunScene):
                     self.game.lives -= 1
                     self.game.hurt = 0.0
                 elif event.key == "won":
-                    self.game.points += self.duel.points
+                    self.game.earn(self.duel.points)
         self.duel.events.clear()
 
     def _again(self) -> None:
@@ -131,7 +135,7 @@ class DuelScene(GunScene):
             elif duel.shot == "wide":
                 draw_poster(target, duel.info.name, (640, 590), 48, GOLD, opacity=min(1, duel.act_time * 3))
                 if len(self.game.chapter.foes) > 1:
-                    draw_poster(target, f"Chapter {self.game.chapter.number}, duel {self.number + 1} of {len(self.game.chapter.foes)}", (640, 550), 22, INK, opacity=min(1, duel.act_time * 3))
+                    draw_poster(target, f"{'Chapter ' + str(self.game.chapter.number) if self.game.chapter.number else self.game.chapter.title}, duel {self.number + 1} of {len(self.game.chapter.foes)}", (640, 550), 22, INK, opacity=min(1, duel.act_time * 3))
                 draw_poster(target, duel.info.text, (640, 636), 25, INK, opacity=min(1, duel.act_time * 3))
             draw_hint(target, self.app.pads.hint("Click to skip", "{A} to skip"))
         else:

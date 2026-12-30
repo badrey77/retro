@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import tempfile
@@ -11,10 +12,11 @@ os.environ["SDL_VIDEODRIVER"] = os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame
 from pygame import Vector3
 
-from dust.game import FOES, CHAPTERS, REDWATER, SKILLS, Act, Duel, EnemyShotEvent, HitEvent, Person, Phase, Role, Shootout, State, Versus, begin
+from dust.game import ARCADE, ARMS, BOSSES, MODES, STORY, SURVIVAL, TIME, UPGRADES, VEST, Loadout, Locker, TimeEvent, FOES, CHAPTERS, REDWATER, SKILLS, Act, Duel, EnemyShotEvent, HitEvent, Person, Phase, Role, Shootout, State, Versus, begin
 from dust.game.places import PLACES
 from dust.game.ride import Ride
 from dust.game.script import SCENES
+from dust.game.tale import TALES
 from dust.scores import ScoreBook, rank_of
 
 DT = 1 / 60
@@ -449,6 +451,145 @@ class NewRulesTest(unittest.TestCase):
         self.assertEqual(kinds, ["Revolver", "Rifle", "Gatling"])
 
 
+class ModeTest(unittest.TestCase):
+    def ready(self, mode, key="redwater", scene=0, wave=0, loadout=None, skill=1):
+        game = Shootout(skill, mode.chapter(key, Random(3)), None, mode, loadout)
+        game.scene_at = scene - 1
+        game._next_scene()
+        game._enter(Phase.FIGHT)
+        game.wave_at = wave - 1
+        game._next_wave()
+        game.events.clear()
+        return game
+
+    def aiming(self, game):
+        while not any(p.state is State.AIMS and p.time > 0.4 for p in game.people):
+            game.update(DT)
+        return next(p for p in game.people if p.state is State.AIMS)
+
+    def test_three_continues_for_the_whole_ride(self):
+        game = self.ready(STORY)
+        game.go_on()
+        game.go_on()
+        after = Shootout(1, begin("train"), game)
+        self.assertEqual((after.continues, after.mode), (1, STORY))
+        after.revive()
+        self.assertEqual(after.continues, 0)
+
+    def test_time_attack_counts_seconds(self):
+        for part, seconds in (("neck", 1.0), ("head", 2.0)):
+            game = self.ready(TIME)
+            foe = self.aiming(game)
+            foe.time = foe.aim * 0.5                    # not quick any more
+            clock = game.clock
+            spot = foe.body.joints["head"] if part == "head" else foe.body.joints["neck"].lerp(foe.body.joints["hip"], 0.4)
+            shoot_at(game, foe, spot)
+            self.assertAlmostEqual(game.clock - clock, seconds * 0.65, delta=0.06)
+            self.assertTrue(any(isinstance(e, TimeEvent) for e in game.events))
+        lives, clock = game.lives, game.clock
+        game._hurt()
+        self.assertEqual((game.lives, game.clock), (lives, clock - game.LOST))
+        game.clock = 0.01
+        game.update(DT)
+        self.assertIs(game.phase, Phase.OVER)
+
+    def test_perfect_stage(self):
+        for flaws in (0, 1):
+            game = self.ready(TIME, wave=3)
+            game.flaws, clock = flaws, game.clock
+            for p in game.people:
+                if p.is_danger:
+                    p.fall(Vector3(0, 0, -1))
+            game.update(DT)
+            self.assertIs(game.phase, Phase.LAST)
+            self.assertAlmostEqual(game.clock, clock - DT + (0 if flaws else game.PERFECT))
+        game = self.ready(STORY)
+        game.fire(game.view.place, Vector3(0, 1, 0))
+        self.assertEqual(game.flaws, 1)
+
+    def test_survival_gets_faster(self):
+        game = Shootout(1, SURVIVAL.chapter("survival", Random(2)), None, SURVIVAL)
+        early = game.patience
+        game.scene_at = 20
+        self.assertLess(game.patience, early * 0.6)
+        self.assertGreater(len({s.title for s in game.scenes[:18]}), 14)
+        self.assertEqual(sum(any(r.name for w in s.waves for r in w) for s in game.scenes[:18]), 3)
+
+    def test_most_wanted_are_all_there(self):
+        chapter = BOSSES.chapter("wanted")
+        self.assertEqual([s.title for s in chapter.scenes], ["Iron Mary", "Big Otto", "Warden Grimm", "Captain Duval", "Professor Mirage"])
+        self.assertTrue(all(len(s.waves) == 1 for s in chapter.scenes))
+
+    def test_guns_differ(self):
+        for arm in ARMS:
+            game = self.ready(STORY, loadout=Loadout(arm))
+            self.assertEqual(game.gun.bullets, arm.room)
+        self.assertEqual(self.ready(ARCADE, loadout=Loadout(ARMS[5], vest=2)).gun.ROOM, 6)        # the same for everybody
+        self.assertEqual(self.ready(STORY, loadout=Loadout(vest=2)).lives, 7)
+
+    def test_strong_gun_hurts_bosses_more(self):
+        left = {}
+        for power in (0, 3):
+            game = self.ready(STORY, "train", 3, 1, Loadout(ARMS[3], {"powder": power}))
+            mary = self.aiming(game)
+            shoot_at(game, mary, mary.body.joints["neck"].lerp(mary.body.joints["hip"], 0.4))
+            left[power] = mary.health
+        self.assertEqual(left, {0: 5.0, 3: 3.5})
+
+    def test_coach_gun_hits_two_at_once_and_never_twice(self):
+        game = self.ready(STORY, loadout=Loadout(ARMS[4]))
+        first = self.aiming(game)
+        other = next(p for p in game.people if p is not first)
+        other.place, other.way, other.pose = first.place + Vector3(0.55, 0, 0), Vector3(first.way), first.pose
+        other.enter(State.AIMS)
+        game.fire(game.view.place, (first.body.joints["neck"] + Vector3(0.27, -0.2, 0) - game.view.place).normalize())
+        self.assertEqual([p.state for p in (first, other)], [State.FALLS] * 2)
+        self.assertEqual((game.tally.shots, game.tally.hits, game.flaws), (1, 1, 0))
+        self.assertEqual(sum(isinstance(e, HitEvent) for e in game.events), 2)
+
+    def test_upgrades_and_the_purse(self):
+        locker = Locker()
+        self.assertFalse(locker.buy(UPGRADES[0], "colt"))
+        locker.money = 10000
+        for upgrade in UPGRADES:
+            while locker.buy(upgrade, "colt"):
+                pass
+        while locker.buy(VEST):
+            pass
+        load = locker.loadout
+        self.assertEqual((load.room, load.power, load.vest, locker.money), (9, 2.5, 2, 10000 - 4 * 1200 - 1700))
+        self.assertLess(load.reload, 0.4)
+        again = Locker()
+        again.read(json.loads(json.dumps(locker.written())))
+        self.assertEqual(again.written(), locker.written())
+
+    def test_pay_is_paid_once(self):
+        game = self.ready(STORY)
+        game.earn(1250)
+        self.assertEqual((game.take_pay(), game.take_pay(), game.pay), (12, 0, 50))
+
+
+class TaleTest(unittest.TestCase):
+    def test_nobody_stands_in_a_wall(self):
+        for key, shots in TALES.items():
+            for i, shot in enumerate(shots):
+                place, ride = PLACES[shot.place], Ride(shot.ride)
+                points = [ride.view(k / 40).place for k in range(41)]
+                for cast in shot.cast:
+                    a = Vector3(cast.place) + Vector3(0, 1, 0)
+                    b = Vector3(cast.to) + Vector3(0, 1, 0) if cast.to else a
+                    points += [a.lerp(b, k / 10) for k in range(11)]
+                for point in points:
+                    for box in place.solids:
+                        self.assertFalse(all(low - 0.10 < v < high + 0.10 for v, low, high in zip(point, box.low, box.high)), f"{key} {i} {point}")
+
+    def test_lines_are_said_by_somebody_who_is_there(self):
+        for key, shots in TALES.items():
+            for shot in shots:
+                self.assertLessEqual({l.name for l in shot.lines} - {""}, {c.name for c in shot.cast})
+        self.assertEqual(set(TALES), {c.key for c in CHAPTERS} | {"end"})
+
+
 class DuelTest(unittest.TestCase):
     def test_every_gunslinger_can_be_beaten(self):
         for key, foe in FOES.items():
@@ -518,7 +659,7 @@ class ScoreTest(unittest.TestCase):
             self.assertEqual([e.points for e in ScoreBook(path).entries], [900, 600, 300])
             for i in range(12):
                 book.submit(1000 + i, 50, 1)
-            self.assertEqual((len(book.best), len(book.entries)), (10, 15))     # nothing is thrown away early
+            self.assertEqual((len(book.best_of("arcade")), len(book.entries)), (10, 15))     # nothing is thrown away early
             self.assertIsNone(book.submit(5, 50, 1))
 
     def test_files_of_older_versions(self):
@@ -526,7 +667,7 @@ class ScoreTest(unittest.TestCase):
             path = Path(folder) / "scores.json"
             path.write_text('{"name":"TOM","entries":[{"name":"TOM","points":12000,"accuracy":95,"skill":1},{"name":"TOM","points":7000,"accuracy":88,"skill":1,"mission":"train"}]}', "utf8")
             book = ScoreBook(path)
-            self.assertEqual([(e.points, e.chapter) for e in book.best], [(12000, "redwater"), (7000, "train")])
+            self.assertEqual([(e.points, e.chapter) for e in book.best_of("arcade")], [(12000, "redwater"), (7000, "train")])
             self.assertEqual(book.reached, 2)
             book.reach(4)
             book.reach(3)
@@ -548,6 +689,22 @@ class ScoreTest(unittest.TestCase):
             book = ScoreBook(path)
             book.submit(100, 50, 1)
             self.assertEqual((Path(folder) / "scores-old.json").read_text("utf8"), "what is this")
+
+    def test_a_list_for_each_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "scores.json"
+            path.write_text('{"name":"TOM","at":"duels","entries":[{"name":"TOM","points":12000,"accuracy":95,"skill":1,"chapter":"end"}]}', "utf8")
+            book = ScoreBook(path)
+            self.assertEqual((book.locker.money, book.reached), (120, 9))        # paid for the older rides
+            book.earn(500)
+            book.locker.buy_gun("schofield")
+            book.submit(9000, 80, 1, "mine", "time", 11)
+            for i in range(60):
+                book.submit(90000 + i, 80, 1, "survival", "survival", 4)
+            book = ScoreBook(path)
+            self.assertEqual((book.locker.money, book.locker.worn), (220, "schofield"))
+            self.assertEqual([len(book.best_of(m)) for m in ("arcade", "time", "survival", "story")], [1, 1, 10, 0])
+            self.assertEqual((book.best_of("time")[0].got, book.name), (11, "TOM"))
 
     def test_ranks(self):
         self.assertEqual([rank_of(n) for n in (0, 30000, 10 ** 6)], ["Greenhorn", "Deputy", "Legend"])
@@ -575,7 +732,8 @@ class AppTest(unittest.TestCase):
         self.app.tick(dt)
 
     def test_title_with_the_mouse(self):
-        from dust.scenes import ChaptersScene, HelpScene, PlayScene, StoryScene, TitleScene
+        from dust.scenes import ChaptersScene, HelpScene, PlayScene, StoryScene, TaleScene, TitleScene
+        self.app.scores.reached = 1
         self.app.scenes.reset(TitleScene(self.app))
         title = self.app.scenes.current
         self.app.tick(DT)
@@ -590,8 +748,11 @@ class AppTest(unittest.TestCase):
         self.run_for(1)
         self.click(640, 300)
         self.run_for(1)
+        self.assertIsInstance(self.app.scenes.current, TaleScene)
+        self.key(pygame.K_ESCAPE)
+        self.run_for(0.1)
         self.assertIsInstance(self.app.scenes.current, PlayScene)
-        self.assertEqual(self.app.scenes.current.game.chapter.key, "redwater")
+        self.assertEqual((self.app.scenes.current.game.chapter.key, self.app.scenes.current.game.mode), ("redwater", STORY))
         chapters = ChaptersScene(self.app)
         self.app.scenes.reset(chapters)
         self.app.scores.reached = 3
@@ -650,7 +811,7 @@ class AppTest(unittest.TestCase):
         self.run_for(1)
         self.key(pygame.K_RETURN)
         self.assertIs(self.app.scenes.current, scene)
-        self.assertEqual(scene.game.lives, scene.game.skill.lives)
+        self.assertEqual((scene.game.lives, scene.game.continues), (scene.game.skill.lives, 2))
         while not isinstance(self.app.scenes.current, ResultScene):
             self.app.scenes.update(1 / 30)
         self.app.tick(DT)
@@ -685,7 +846,8 @@ class AppTest(unittest.TestCase):
 
     def test_the_whole_story(self):
         """From the first page to the last duel, through every change of place."""
-        from dust.scenes import DuelScene, PlayScene, ResultScene, StoryScene
+        from dust.scenes import DuelScene, PlayScene, ResultScene, StoryScene, TaleScene
+        tales = []
         self.app.scenes.reset(StoryScene(self.app, 1, 1))
         told, places, duels, points, n = [], set(), [], 0, 0
         while not isinstance(self.app.scenes.current, ResultScene):
@@ -698,6 +860,13 @@ class AppTest(unittest.TestCase):
                     self.assertEqual(scene.before.points if scene.before else 0, points)
                 self.click(640, 300)
                 self.app.scenes.update(1 / 30)
+                continue
+            if isinstance(scene, TaleScene):
+                if n % 40 == 0:
+                    self.app.tick(0)
+                if scene.key not in tales:
+                    tales.append(scene.key)
+                self.app.scenes.update(1 / 15)
                 continue
             game = scene.game
             game.lives = 5
@@ -734,6 +903,68 @@ class AppTest(unittest.TestCase):
         self.assertEqual((result.entry.chapter, result.entry.points), ("end", points))
         self.assertAlmostEqual(result.game.tally.par, sum(c.par for c in CHAPTERS))
         self.assertEqual(self.app.scores.reached, 9)
+        self.assertEqual(tales, [c.key for c in CHAPTERS] + ["end"])
+        self.assertEqual(result.entry.mode, "story")
+        self.assertGreater(self.app.scores.locker.money, points // 100 - 20)
+
+    def test_every_mode_begins_and_ends(self):
+        from dust.scenes import ModesScene, PlayScene, ResultScene, VersusScene
+        modes = ModesScene(self.app)
+        self.app.scenes.reset(modes)
+        self.app.tick(DT)
+        for i, mode in enumerate((ARCADE, TIME, SURVIVAL, BOSSES)):
+            self.app.scenes.reset(modes)
+            self.click(*modes.rect(i).center)
+            scene = self.app.scenes.current
+            self.assertIsInstance(scene, PlayScene)
+            self.assertEqual(scene.game.mode, mode)
+            self.run_for(4)
+            scene.game.continues, scene.game.lives, scene.game.clock = 0, 1, min(scene.game.clock, 1.0)
+            for _ in range(3000):
+                if isinstance(self.app.scenes.current, ResultScene):
+                    break
+                self.app.scenes.update(1 / 30)
+            self.assertIsInstance(self.app.scenes.current, ResultScene)        # nobody asks to continue
+            self.app.tick(DT)
+        self.app.scenes.reset(modes)
+        self.click(*modes.rect(4).center)
+        self.assertIsInstance(self.app.scenes.current, VersusScene)
+
+    def test_armory_with_the_mouse(self):
+        from dust.scenes import ArmoryScene, BestScene
+        locker = self.app.scores.locker = Locker()
+        locker.money, back = 1000, []
+        scene = ArmoryScene(self.app, lambda: back.append(1))
+        self.app.scenes.reset(scene)
+        self.click(*scene.gun_rect(5).center)
+        self.click(*scene.gun_rect(5).center)                 # too expensive
+        self.assertEqual((locker.worn, locker.money), ("colt", 1000))
+        self.click(*scene.gun_rect(1).center)
+        self.assertEqual(locker.worn, "colt")                 # the first click only shows it
+        self.click(*scene.gun_rect(1).center)
+        self.click(*scene.row_rect(0).center)
+        self.assertEqual((locker.worn, locker.money, locker.owned["schofield"]["load"]), ("schofield", 450, 1))
+        for i in range(len(ARMS)):
+            scene.gun = i
+            self.app.tick(DT)
+        self.key(pygame.K_ESCAPE)
+        self.assertTrue(back)
+        for i in range(len(MODES)):
+            self.app.scenes.push(BestScene(self.app, i))
+            self.app.tick(DT)
+            self.app.scenes.pop()
+
+    def test_every_gun_in_the_hand(self):
+        from dust.scenes import PlayScene
+        for arm in ARMS:
+            locker = self.app.scores.locker = Locker()
+            locker.owned[arm.key], locker.worn = {}, arm.key
+            scene = PlayScene(self.app, 1, begin("train"), None, STORY)
+            self.app.scenes.reset(scene)
+            self.run_for(2)
+            scene.fire()
+            self.app.tick(DT)
+            self.assertEqual((scene.world.arm, scene.game.gun.bullets), (arm.key, arm.room - 1))
 
     def test_two_players_with_keys(self):
         from dust.scenes import VersusScene

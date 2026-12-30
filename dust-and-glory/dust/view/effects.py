@@ -49,7 +49,7 @@ class Effects:
     def show(self, event, muzzle: Vector3 | None = None) -> None:
         r = self._random
         if isinstance(event, ShotEvent):
-            if muzzle:
+            if muzzle and not event.is_extra:
                 self._stars.append([0.0, 0.05, muzzle, 0.17, r.uniform(0, 6)])
                 self._smoke(muzzle, 2, 0.035, SMOKE, 0.25, 0.6)
             if event.stuff and event.stuff != "person":

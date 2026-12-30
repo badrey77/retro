@@ -11,7 +11,7 @@ from ..game import BlastEvent, CueEvent, EnemyShotEvent, HitEvent, Person, ShotE
 from ..game.ride import View
 from .effects import Effects
 from .far import Ghost, Mine, River, Shaft, Siege
-from .figure import Figures, gun_mesh
+from .figure import ARM_LOOKS, Figures
 from .horse import Horses
 from .light import LIGHTS, Light
 from .mesh import MeshBuilder
@@ -33,18 +33,21 @@ class World:
         self._beam: tuple | None = None
         if not hasattr(stage, "parts"):          # built once
             figures = Figures(stage)
-            hand, gun = MeshBuilder(), MeshBuilder()
-            gun_mesh(gun)
+            hand, arms = MeshBuilder(), {}
+            for key, (build, _) in ARM_LOOKS.items():
+                arms[key] = MeshBuilder()
+                build(arms[key])
             _first_person_hand(hand)
-            stage.parts = figures, Things(stage), Mesh(stage, gun), Mesh(stage, hand), Horses(stage), _own_gatling(stage)
+            stage.parts = figures, Things(stage), {key: Mesh(stage, arm) for key, arm in arms.items()}, Mesh(stage, hand), Horses(stage), _own_gatling(stage)
             stage.sets = {}
-        self._figures, self._things, self._gun, self._hand, self._horses, _ = stage.parts
+        self._figures, self._things, self._arms, self._hand, self._horses, _ = stage.parts
         self.enter(place)
         self._effects = Effects(stage, self._figures)
         self._time = self._shake = 0.0
         self.has_thundered = False
         self.eye = Eye(Vector3(0, 1.6, 34), Vector3(0, 0, -1), 52)
         self.muzzle: Vector3 | None = None
+        self.arm, self.turn = "colt", 0         # what the player holds; with two guns, whose turn it was
         self.noon = 1.0
 
     def enter(self, place: str, light: str = "", look: str = "") -> None:
@@ -62,7 +65,7 @@ class World:
         self._effects.show(event, self.muzzle)
         if isinstance(event, BlastEvent):
             self.jolt(1.6)
-        elif isinstance(event, ShotEvent):
+        elif isinstance(event, ShotEvent) and not event.is_extra:
             self.jolt(0.30)
         elif isinstance(event, CueEvent) and event.key == "hurt":
             self.jolt(1.3)
@@ -138,12 +141,12 @@ class World:
         self.fires = fires
         self._effects.follow(people, missiles, fires)
 
-    def _gun_look(self, aim: tuple[float, float], age: float, loading: float, high: float) -> tuple:
-        """Where the revolver is: age of the last shot, share of the reload, high: 1 drawn, 0 out of sight."""
+    def _gun_look(self, aim: tuple[float, float], age: float, loading: float, high: float, hand: int = 1) -> tuple:
+        """Where the revolver is: age of the last shot, share of the reload, high: 1 drawn, 0 out of sight. hand: 1 right, -1 left."""
         eye = self.eye
         kick = math.exp(-age * 9) * min(1.0, age * 60) if age < 1 else 0.0
         dip = math.sin(math.pi * loading) if loading else 0.0
-        hold = eye.place + eye.forward * (0.62 - 0.07 * kick) + eye.right * (0.20 + 0.10 * aim[0]) - eye.up * (0.215 - 0.05 * aim[1] + 0.13 * dip + 0.45 * (1 - high) - 0.02 * kick)
+        hold = eye.place + eye.forward * (0.62 - 0.07 * kick) + eye.right * (0.20 * hand + 0.10 * aim[0]) - eye.up * (0.215 - 0.05 * aim[1] + 0.13 * dip + 0.45 * (1 - high) - 0.02 * kick)
         goal = eye.place + self.ray(*aim) * 14
         way = (goal - hold).normalize()
         side = way.cross(eye.up).normalize()
@@ -152,8 +155,9 @@ class World:
         way, up = way * math.cos(a) + up * math.sin(a), up * math.cos(a) - way * math.sin(a)
         b = math.radians(55 * dip - 4)
         up, side = up * math.cos(b) + side * math.sin(b), side * math.cos(b) - up * math.sin(b)
-        self.muzzle = hold + way * 0.33 + up * 0.055
-        return placed(hold, way, up, side)
+        if hand == 1 or kick:
+            self.muzzle = hold + way * ARM_LOOKS[self.arm][1] + up * 0.055
+        return placed(hold, way, up, side * hand)
 
     def raise_gun(self, aim: tuple[float, float]) -> None:
         """At once, for a shot that is fired while the hand still comes up."""
@@ -193,8 +197,12 @@ class World:
         if gun and self.look_of == "gatling":
             self._draw_gatling(*gun)
         elif gun:
-            data = array("f", self._gun_look(*gun))
-            self._gun.draw_at(data)
+            aim, age, loading, high = gun
+            two = self.arm == "navies"
+            data = array("f", self._gun_look(aim, age if not two or self.turn % 2 == 0 else 9.0, loading, high))
+            if two:
+                data.extend(self._gun_look(aim, age if self.turn % 2 else 9.0, loading, high, -1))
+            self._arms[self.arm].draw_at(data)
             self._hand.draw_at(data)
         else:
             self.muzzle = None
@@ -202,6 +210,19 @@ class World:
         self.town.draw_air(self._time, lamps)
         stage.opaque()
         self._effects.draw(eye)
+
+    def show_gun(self, key: str, time: float, shift: float = 0.0) -> None:
+        """In front of the camera, turning: for the armory."""
+        eye = self.eye
+        long = ARM_LOOKS[key][1]
+        a, size = 0.55 * math.sin(time * 0.7) + 0.25, 0.42 / (long + 0.10)
+        way = (eye.right * math.cos(a) - eye.forward * math.sin(a)).normalize()
+        side = way.cross(eye.up).normalize()
+        data = array("f")
+        for lift, turn in ((0.055, 1), (-0.085, 1)) if key == "navies" else ((0.0, 1),):
+            middle = eye.place + eye.forward * 1.05 + eye.right * shift + eye.up * (0.02 + lift + 0.008 * math.sin(time * 1.3))
+            data.extend(placed(middle - way * (long - 0.09) / 2 * size, way * size, eye.up * size, side * size))
+        self._arms[key].draw_at(data)
 
     def _draw_gatling(self, aim: tuple[float, float], age: float, _: float, high: float) -> None:
         """On its stand in front of the player; the barrels turn while it fires."""

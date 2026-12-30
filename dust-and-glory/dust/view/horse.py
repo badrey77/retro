@@ -65,15 +65,16 @@ class Horses:
                 continue
             body, thighs, shins = data[horse.color % len(COATS)]
             way = Vector3(0, 0, -1) if horse.alone == 0 else Vector3(0.35 if horse.place.x > 0 else -0.35, 0, -1).normalize()
+            way = horse.way or way
             side = way.cross(Vector3(0, 1, 0))
-            a = 0.10 * math.sin(horse.phase * math.tau + 1.2)
+            a = 0.10 * horse.gait * math.sin(horse.phase * math.tau + 1.2)
             forward, up = way * math.cos(a) + Vector3(0, math.sin(a), 0), Vector3(0, math.cos(a), 0) - way * math.sin(a)
             base = horse.place + Vector3(0, horse.lift, 0)
             middle = base + Vector3(0, 1.1, 0)
             body.extend(placed(middle - up * 1.1, forward, up, side))
             for along, across, shift in LEGS:
                 p = (horse.phase + shift) * math.tau
-                swing, bend = 0.75 * math.sin(p) + (0.12 if along > 0 else -0.05), 0.95 * max(0.0, math.cos(p)) + 0.12
+                swing, bend = (0.75 * math.sin(p) + (0.12 if along > 0 else -0.05)) * horse.gait, (0.95 * max(0.0, math.cos(p)) + 0.12) * horse.gait
                 hip = middle + forward * along + side * across - up * 0.08
                 down = self._leg(thighs, hip, forward, up, side, swing)
                 self._leg(shins, hip + down * 0.47, forward, up, side, swing - bend)

@@ -33,6 +33,7 @@ class Audio:
     def __init__(self) -> None:
         self.is_on = self._is_muted = False
         self.is_rapid = False          # the player has a Gatling gun
+        self.arm = "colt"              # what the player shoots with
         self.announcer = Announcer(False)
         self._tunes: dict[str, bytes] = {}
         self._wanted, self._playing = {self.MUSIC: "", self.AROUND: ""}, {self.MUSIC: "", self.AROUND: ""}
@@ -95,6 +96,9 @@ class Audio:
         self._fanfare = self._sound(s.melody(((0, 0, 0.3), (0.2, 3, 0.3), (0.4, 7, 0.3), (0.6, 12, 0.7), (1.1, 10, 0.3), (1.3, 12, 1.2)), (0.6, 0.35, 0.25, 0.15), 0.32, 2.2))
         self._cues = {Cue.MOVE: self._click, Cue.CONFIRM: self._sound(n(0.10, 0.35, lambda t: 0.7 * math.exp(-t * 50), 66)), Cue.BACK: self._sound(s.sweep(420, 240, 0.12, 0.2))}
         self._turn = 0
+        self._heavy = {"dragoon": self._shot(0.95, 0.88, 56, 0.24, 71), "coach": self._shot(1.05, 0.95, 48, 0.40, 73), "yellow": self._shot(0.80, 0.80, 92, 0.05, 75)}
+        self._coin = self._sound([a + b for a, b in zip(s.melody(((0, 24, 0.10), (0.08, 29, 0.42)), (0.6, 0.1, 0.25), 0.22), n(0.6, 0.2, lambda t: 0.25 * math.exp(-t * 60), 77))])
+        self._perfect = self._sound(s.melody(((0, 7, 0.14), (0.10, 12, 0.14), (0.20, 16, 0.14), (0.30, 19, 0.55)), (0.65, 0.3, 0.2), 0.30))
         self._rapid = [self._shot(0.28, 0.55, 92 + 9 * i, 0.12, 83 + i * 2) for i in range(3)]
         self._cannon = self._shot(1.4, 0.9, 40, 0.80, 91)
         self._fuse = self._sound(n(0.7, 0.05, lambda t: 0.32 * min(1, t * 20) * math.exp(-t * 2.5), 92))
@@ -109,7 +113,9 @@ class Audio:
             return
         self._turn += 1
         if isinstance(event, ShotEvent):
-            self._play((self._rapid if self.is_rapid else self._fire)[self._turn % 3], 0.6 if self.is_rapid else 0.8)
+            if event.is_extra:
+                return
+            self._play(self._rapid[self._turn % 3] if self.is_rapid else self._heavy.get(self.arm) or self._fire[self._turn % 3], 0.6 if self.is_rapid else 0.8)
             if event.stuff == "iron" or event.stuff in ("dust", "wood") and self._turn % 3 == 0:
                 self._play(self._ping[self._turn % 3], 0.5)
             elif event.stuff == "wood":
@@ -134,7 +140,7 @@ class Audio:
 
     def _cue(self, key: str) -> None:
         sound = {"click": self._click, "reload": self._reload, "hurt": self._hurt, "life": self._life, "bell": self._bell, "foul": self._shame, "won": self._fanfare, "heart": self._heart, "feint": self._feint, "whistle": self._whistle,
-                 "cannon": self._cannon, "fuse": self._fuse, "fire": self._flames, "crash": self._crash, "thunder": self._thunder}.get(key)
+                 "cannon": self._cannon, "fuse": self._fuse, "fire": self._flames, "crash": self._crash, "thunder": self._thunder, "perfect": self._perfect, "hurry": self._heart}.get(key)
         if sound:
             self._play(sound, 0.9)
         if key == "draw":
@@ -150,6 +156,10 @@ class Audio:
     def play(self, cue: Cue) -> None:
         if self.is_on:
             self._play(self._cues[cue], 1.0)
+
+    def coin(self) -> None:
+        if self.is_on:
+            self._play(self._coin, 0.9)
 
     # --- music ---
 

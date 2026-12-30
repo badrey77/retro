@@ -1,7 +1,7 @@
 """How people stand, run, aim and fall. The right hand holds the gun."""
 import math
 
-from .skeleton import FLOOR, pose
+from .skeleton import FLOOR, blend, pose
 
 L, R = (0.20, FLOOR, -0.15), (-0.16, FLOOR, 0.17)
 STAND = pose(hip=(0, 0.90, 0), lh=(0.06, 0.86, -0.27), rh=(0.06, 0.86, 0.27), lf=(0.03, FLOOR, -0.12), rf=(-0.03, FLOOR, 0.12))
@@ -47,3 +47,32 @@ def run(phase: float, is_armed: bool = True) -> tuple:
     s, c = math.sin(a), math.cos(a)
     return pose(STAND, hip=(0, 0.86 + 0.035 * abs(s), 0), yaw=9 * s, lean=14, nod=-8, lh=(0.12 - 0.30 * s, 1.02 + 0.10 * abs(s), -0.26), rh=(0.24 + 0.16 * s, 1.12, 0.26) if is_armed else (0.12 + 0.30 * s, 1.02 + 0.10 * abs(s), 0.26),
                 lf=(0.44 * s, FLOOR + 0.24 * max(0.0, c), -0.10), rf=(-0.44 * s, FLOOR + 0.24 * max(0.0, -c), 0.10))
+
+
+# with straight legs, for those who only talk
+UPRIGHT = pose(STAND, hip=(0, 1.02, 0), lh=(0.05, 0.96, -0.27), rh=(0.05, 0.96, 0.27), lf=(0.02, FLOOR, -0.11), rf=(-0.02, FLOOR, 0.11))
+EASY = pose(UPRIGHT, lh=(0.20, 1.20, -0.02), rh=(0.22, 1.24, 0.04), nod=2)
+UP = pose(UPRIGHT, lean=-3, lh=(0.10, 1.86, -0.36), rh=(0.10, 1.86, 0.36), le=(0, -0.3, -1), re=(0, -0.3, 1))
+
+
+def walk(phase: float) -> tuple:
+    """Without haste, upright."""
+    a = phase * math.tau
+    s, c = math.sin(a), math.cos(a)
+    return pose(UPRIGHT, hip=(0, 0.985 + 0.022 * abs(c), 0), yaw=5 * s, lean=3, lh=(0.08 - 0.17 * s, 0.94 + 0.03 * abs(s), -0.27), rh=(0.08 + 0.17 * s, 0.94 + 0.03 * abs(s), 0.27),
+                lf=(0.27 * s, FLOOR + 0.10 * max(0.0, c), -0.10), rf=(-0.27 * s, FLOOR + 0.10 * max(0.0, -c), 0.10))
+
+
+_WORDS = (pose(UPRIGHT, rh=(0.36, 1.27, 0.20), nod=3, lean=2), pose(UPRIGHT, rh=(0.30, 1.39, 0.34), lh=(0.14, 1.05, -0.28), nod=-3, yaw=-6), pose(UPRIGHT, rh=(0.34, 1.19, 0.30), lh=(0.34, 1.19, -0.28), nod=4), pose(UPRIGHT, rh=(0.12, 1.03, 0.28), lh=(0.32, 1.29, -0.24), nod=-2, yaw=6))
+
+
+def talk(time: float) -> tuple:
+    """The hands go along with the words."""
+    beat = time / 0.85
+    i, t = int(beat), min(1.0, (beat % 1) / 0.6)
+    return blend(_WORDS[i % 4], _WORDS[(i + 1) % 4], t * t * (3 - 2 * t))
+
+
+def cheer(phase: float) -> tuple:
+    s = abs(math.sin(phase * math.pi))
+    return pose(UPRIGHT, hip=(0, 0.96 + 0.05 * s, 0), lean=-4, nod=-8, lh=(0.12, 1.68 + 0.22 * s, -0.30), rh=(0.12, 1.90 - 0.22 * s, 0.30), le=(0, -0.3, -1), re=(0, -0.3, 1))

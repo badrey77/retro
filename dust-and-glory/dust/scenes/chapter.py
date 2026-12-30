@@ -8,15 +8,18 @@ from pygame import Rect, Surface, Vector3
 
 from ..announcer import CLEAR
 from ..audio import Cue
-from ..game import CHAPTERS, Person, Role, Shootout, State, begin
+from ..game import CHAPTERS, STORY, Chapter, Mode, Person, Role, Shootout, State, begin
 from ..game import poses as p
 from ..game.places import PLACES
 from ..game.ride import View
-from ..ui import GOLD, INK, draw_hint, draw_poster, draw_text, number, wrapped
+from ..gamepad import X
+from ..ui import GAIN, GOLD, INK, draw_hint, draw_panel, draw_poster, draw_text, number, wrapped
 from ..view.world import World
 from .base import MENU_BUTTONS, MENU_CUES, Scene
+from .armory import ArmoryScene
 from .duel import DuelScene
 from .play import PlayScene
+from .tale import TaleScene
 
 if TYPE_CHECKING:
     from ..app import Application
@@ -107,18 +110,45 @@ _SHOTS = {"redwater": _redwater, "train": _train, "bounty": _bounty, "mine": _mi
 
 def move_on(app: "Application", game: Shootout, skill: int) -> None:
     """A chapter is won: on to the next one, or to the end."""
-    number = game.chapter.number + 1
-    if number > len(CHAPTERS):
-        from .menus import ResultScene
-        app.scenes.reset(ResultScene(app, game, True))
+    from .menus import ResultScene
+    mode, key = game.mode, game.mode.after(game.chapter.key)
+    if key is None:
+        if mode.clock:
+            game.earn(round(game.clock) * 100)
+        end = lambda: app.scenes.reset(ResultScene(app, game, True))
+        app.scenes.reset(TaleScene(app, "end", end)) if mode.tells else end()
         return
-    app.scores.reach(number)
-    app.scenes.reset(StoryScene(app, skill, number, game))
+    chapter = mode.chapter(key)
+    if not mode.clock:
+        app.scores.reach(chapter.number)
+    if mode.tells:
+        app.scenes.reset(StoryScene(app, skill, chapter.number, game))
+    else:
+        ride(app, skill, chapter, game, mode)
+
+
+def ride(app: "Application", skill: int, chapter: Chapter, before: Shootout | None, mode: Mode) -> None:
+    """At once into the first stage of a chapter."""
+    if chapter.scenes:
+        app.scenes.reset(PlayScene(app, skill, chapter, before, mode))
+    else:
+        app.scenes.reset(DuelScene(app, Shootout(skill, chapter, before, mode, app.scores.locker.loadout), skill))
+
+
+def set_out(app: "Application", skill: int, mode: Mode) -> None:
+    """Begin to play."""
+    if not mode.tells:
+        ride(app, skill, mode.chapter(mode.chapters[0]), None, mode)
+    elif app.scores.reached > 1:
+        app.scenes.reset(ChaptersScene(app, skill))
+    else:
+        app.scenes.reset(StoryScene(app, skill, 1))
 
 
 class StoryScene(Scene):
     """A page of the story in front of every chapter."""
-    pad_keys = MENU_BUTTONS
+    pad_keys = {**MENU_BUTTONS, X: pygame.K_TAB}
+    ARMORY = Rect(1010, 640, 230, 56)
     cues = MENU_CUES
 
     def __init__(self, app: "Application", skill: int, at: int, before: Shootout | None = None) -> None:
@@ -137,6 +167,9 @@ class StoryScene(Scene):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE and not self.before:
             from .menus import TitleScene
             self.app.scenes.reset(TitleScene(self.app, self.skill))
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_TAB or event.type == pygame.MOUSEBUTTONDOWN and self.ARMORY.collidepoint(event.pos):
+            self.app.audio.play(Cue.CONFIRM)
+            self.app.scenes.push(ArmoryScene(self.app, self.app.scenes.pop))
         elif event.type == pygame.KEYDOWN and event.key in (*ENTER, pygame.K_SPACE) or event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self._end = 0.01
 
@@ -145,10 +178,8 @@ class StoryScene(Scene):
         if self._end:
             self._end += dt / 0.5
             if self._end >= 1:
-                if self.chapter.scenes:
-                    self.app.scenes.reset(PlayScene(self.app, self.skill, self.chapter, self.before))
-                else:
-                    self.app.scenes.reset(DuelScene(self.app, Shootout(self.skill, self.chapter, self.before), self.skill))
+                app, args = self.app, (self.skill, self.chapter, self.before, STORY)
+                app.scenes.reset(TaleScene(app, self.chapter.key, lambda: ride(app, *args)))
 
     def draw(self, target: Surface) -> None:
         target.fill((24, 15, 11))
@@ -166,7 +197,13 @@ class StoryScene(Scene):
         draw_poster(target, self.chapter.title, (640, 512), 56, GOLD)
         for i, line in enumerate(wrapped(self.chapter.text, 25, 860)):
             draw_text(target, line, (640, 560 + i * 33), 25, INK, "midtop")
-        draw_hint(target, self.app.pads.hint("Click or Enter: ride on", "{A}: ride on"))
+        draw_panel(target, self.ARMORY, 235)
+        pygame.draw.rect(target, GOLD, self.ARMORY, 2, border_radius=10)
+        draw_text(target, "Armory", (self.ARMORY.x + 20, self.ARMORY.centery), 25, INK, "midleft", True)
+        draw_text(target, f"${number(self.app.scores.locker.money)}", (self.ARMORY.right - 18, self.ARMORY.centery), 23, GAIN, "midright", True)
+        if self.before:
+            draw_text(target, f"Continues left: {self.before.continues}", (40, 24), 22, INK)
+        draw_hint(target, self.app.pads.hint("Click or Enter: ride on   Tab: armory", "{A}: ride on   {X}: armory"))
         shade = max(1 - self._time / 0.5, self._end)
         if shade > 0:
             black = Surface(target.get_size(), pygame.SRCALPHA)
@@ -183,7 +220,8 @@ class ChaptersScene(Scene):
 
     def __init__(self, app: "Application", skill: int = 1) -> None:
         super().__init__(app)
-        self.skill, self.at, self._time = skill, app.scores.reached - 1, 0.0
+        self.skill, self._time = skill, 0.0
+        self.at = app.scores.reached - 1 if app.scores.reached < len(CHAPTERS) else 0         # whoever has seen all of it begins again
         self._pictures = [self._small(picture_of(app, c.key)) if self.is_open(i) else None for i, c in enumerate(CHAPTERS)]
         self.world, self._props = World(app.stage), PLACES["town"].furnish()
 

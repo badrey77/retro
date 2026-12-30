@@ -12,6 +12,7 @@ class ShotEvent:
     start: Vector3
     end: Vector3
     stuff: str
+    is_extra: bool = False       # one more pellet of the same shot
 
 
 @dataclass(frozen=True)
@@ -51,11 +52,19 @@ class BlastEvent:
 
 
 @dataclass(frozen=True)
+class TimeEvent:
+    """Seconds are won or lost, in time attack."""
+    seconds: float
+    place: Vector3 | None = None
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class ThudEvent:
     place: Vector3
 
 
 @dataclass(frozen=True)
 class CueEvent:
-    """click, reload, loaded, hurt, life, wave, scene, clear, over, last, bell, draw, foul, won, cannon, fuse, fire, crash, thunder"""
+    """click, reload, loaded, hurt, life, wave, scene, clear, over, last, bell, draw, foul, won, cannon, fuse, fire, crash, thunder, perfect, hurry"""
     key: str

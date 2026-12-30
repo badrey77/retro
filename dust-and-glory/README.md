@@ -17,8 +17,21 @@ One ride in nine chapters and thirty stages. Whoever wins a chapter goes on to t
 8. **The siege of Redwater** (27 to 29): stop the torches, a rifle with a scope in the church tower, and your own Gatling gun.
 9. **One against one** (30): five duels. One is slow, one twitches, two are twins, one steps aside, and the Preacher is simply fast.
 
-*Chapters* on the title screen begins again with any chapter that was reached before.
-*Two players* is a duel on one machine: one bell and two buttons, first to three. The left one has A, the right one L, or a gamepad each.
+Every chapter begins with a scene, acted by the figures of the game, and the story has a finale. *Story* on the title screen can begin again with any chapter that was reached before.
+
+## More modes
+
+- **Arcade**: all thirty stages without a break, and the same plain revolver for everybody.
+- **Time attack**: the clock is your life. A hit brings seconds, a head more, a perfect stage five; being hit costs five.
+- **Survival**: stages from everywhere in any order, and they fire sooner and sooner. Three perfect stages bring a star back.
+- **Most wanted**: only the big names, one after the other, and two duels. Whoever is quick is paid more.
+- **Two players**: a duel on one machine, one bell and two buttons, first to three. The left one has A, the right one L, or a gamepad each.
+
+Every mode has its own best list. A perfect stage has no miss and no wound.
+
+## The armory
+
+A hundred points pay a dollar, in every mode. Six guns are for sale: Peacemaker, Schofield (loads fast), Two Navies (twelve shots), Dragoon (hurts bosses twice as much), Coach gun (hits everybody in a circle, friends too) and Yellow Boy (fifteen rounds). Each has four upgrades with three levels: loading, rounds, powder and sights. A leather vest brings up to two more stars. What was bought is kept, and it counts in every mode but Arcade.
 
 ## The first chapter
 
@@ -58,15 +71,15 @@ M switches the sound off, F11 fills the screen.
 - Bosses have a bar at the top; the head counts double.
 - Whatever flies at you can be shot before it arrives. Dynamite takes its owner along if you are quick.
 - With the scope, marks at the edge show where somebody aims. The Gatling gun never runs empty, but it gets too hot.
-- After the last life nine seconds are left to continue, for half of the points.
+- After the last life nine seconds are left to continue, for half of the points. A ride has three continues; time attack, survival and most wanted have none.
 
-The ten best rides are shown with three letters; they are kept in `dust-and-glory-scores.json` next to the game.
+The ten best rides of each mode are shown with three letters; they are kept, with money and guns, in `dust-and-glory-scores.json` next to the game.
 
 ## How it is made
 
-- `dust/game`: the rules, without any graphics. `script.py`, `chapters.py` and `road.py` tell the story, scene by scene: the way of the camera and who waits where. `missiles.py` is for what comes flying, `gun.py` for the revolver, the rifle and the Gatling gun. `town.py` holds the houses and what stops a bullet, `people.py` and `poses.py` the people, `duel.py` the duel.
+- `dust/game`: the rules, without any graphics. `script.py`, `chapters.py` and `road.py` tell the story, scene by scene: the way of the camera and who waits where. `missiles.py` is for what comes flying, `gun.py` for the revolver, the rifle and the Gatling gun. `modes.py` says what each mode allows, `armory.py` what can be bought, and `tale.py` has the scenes of the story. `town.py` holds the houses and what stops a bullet, `people.py` and `poses.py` the people, `duel.py` the duel.
 - `dust/view`: the pictures. `town.py`, `far.py`, `figure.py` and `things.py` build the shapes, `effects.py` smoke and splinters, `director.py` finds a free place for the camera when the last one falls.
 - `dust/audio.py`, `dust/music.py`: shots, bells and five tunes, all from formulas.
-- `dust/scenes`: title, story, shootout, duel, result, best list.
+- `dust/scenes`: title, modes, story, armory, shootout, duel, result, best list.
 
 Tests: `python -m unittest`. One portable file: `pip install -r requirements-build.txt`, then `python build.py`.
