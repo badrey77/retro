@@ -5,6 +5,18 @@ Python, pygame, moderngl and numpy; there are no asset files, everything you see
 
 The record has no drums on it: what you hear of them is what you play. If you miss a stroke, it is missing in the song.
 
+![Title screen](media/screenshots/01-title.png)
+
+## See it in action
+
+[Watch the gameplay video](media/rock-and-glory.mp4) (63 seconds, with sound; the computer is drumming)
+
+| | |
+|---|---|
+| ![The set list](media/screenshots/03-songs.png) | ![The count-in](media/screenshots/04-count-in.png) |
+| ![Glory in Paper Crowns](media/screenshots/06-glory.png) | ![Iron Weather on Hard](media/screenshots/07-iron-weather.png) |
+| ![Relaxed mode, with one hand](media/screenshots/08-relaxed.png) | ![Five stars](media/screenshots/12-result.png) |
+
 ## Songs
 
 | Song | | Tempo |
