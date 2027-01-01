@@ -1,6 +1,6 @@
 # A new world
 
-A world is a file in `gallery/` with `make_theme() -> Theme` and `DRAWINGS`. `gallery/jungle.py` is the model for the open air, `gallery/cave.py` for a world with a roof, and for taking over pieces of the jungle in other colours (`ledge`, `raft`, `vine`, `crumbling`, `grass_cap` have parameters for them); the fields are explained in `engine/theme.py`. Afterwards add it to `THEMES` and `DRAWINGS` in `gallery/__init__.py` and its name to `THEMES` in `engine/level.py`.
+A world is a file in `gallery/` with `make_theme() -> Theme` and `DRAWINGS`. `gallery/jungle.py` is the model for the open air, `gallery/cave.py` for a world with a roof, and for taking over pieces of the jungle in other colours (`ledge`, `raft`, `vine`, `crumbling`, `grass_cap` have parameters for them); the fields are explained in `engine/theme.py`. Afterwards add it to `THEMES` and `DRAWINGS` in `gallery/__init__.py` and its name to `THEMES` in `engine/level.py`. The menus need a name and a line of text in `WORLDS` in `game/scenes.py`, and the ears a tune of the same name in `TUNES` in `game/music.py`.
 
 ## Decide the colours first
 

@@ -1,6 +1,6 @@
 # Retro
 
-Eight arcade games in the style of the classics, written in Python with pygame. Graphics and sounds are made by the code.
+Nine arcade games in the style of the classics, written in Python with pygame. Graphics and sounds are made by the code.
 
 | Game | What it is |
 |---|---|
@@ -12,6 +12,7 @@ Eight arcade games in the style of the classics, written in Python with pygame. 
 | [Dust & Glory](dust-and-glory) | A shootout in the old west with the camera on rails: one story in nine chapters and thirty stages, five more modes, and an armory |
 | [Rock & Glory](rock-and-glory) | Drums in a rock band, seen from the drummer's stool: eight songs, six modes, one of them for a single hand, a drum school, and a crowd that is hard to please |
 | [Bananas & Glory](bananas-and-glory) | A 3D platformer: a monkey, five worlds from the jungle to the volcano, fifteen stages, and big animals that run after you |
+| [Bananas & Glory 2D](bananas-and-glory-2d) | The same monkey from the side: a jungle and a cave, five levels, and the workshop they were made with |
 
 Every folder is a game of its own, with its own README, controls and tests.
 

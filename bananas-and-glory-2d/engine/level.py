@@ -69,6 +69,7 @@ class Level:
     water: set[tuple[int, int]] = field(default_factory=set)
     springs: set[tuple[int, int]] = field(default_factory=set)
     signs: dict[str, str] = field(default_factory=dict)
+    pad_signs: dict[str, str] = field(default_factory=dict)      # the same for somebody with a gamepad; {A} becomes the name of the button
     par: float = 60.0
     dark: float = 0.0                            # 0 is daylight, 1 is black
     lines: list[str] = field(default_factory=list)          # the whole map, joined
@@ -129,6 +130,7 @@ def parse(text: str, key: str = "level") -> Level:
         raise LevelError(f"there is no theme '{level.theme}', only {', '.join(THEMES)}")
     level.par, level.dark = _number(head, "par", 60), _number(head, "dark", 0)
     level.signs = {name[4:].strip(): value for name, value in head.items() if name.startswith("sign")}
+    level.pad_signs = {name[3:].strip(): value for name, value in head.items() if name.startswith("pad")}
     at = lambda c, r: rows[height - 1 - r][c] if 0 <= c < width and 0 <= r < height else "."
     for r in range(height):
         for c in range(width):

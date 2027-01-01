@@ -25,6 +25,7 @@ name: Over the River
 theme: jungle
 par: 60
 sign 1: Hold Space to jump higher
+pad 1: Hold {A} to jump higher
 
 --- the near bank
 .......bb......
@@ -36,6 +37,8 @@ sign 1: Hold Space to jump higher
 --- two rafts
 ...
 ```
+
+A sign that names a key needs a `pad` line as well, for somebody with a gamepad: `{A}`, `{X}`, `{B}` become the names of the buttons.
 
 Sections are joined from left to right with their **last lines at the same height**. Keep them 15 to 30 columns wide: short rows are easy to get right, and a section can be moved or replaced as a whole. Lines may end early, air is added; so check that the **ground** rows reach the full width. The floor should be at the same row at both sides of a border between sections, unless you want a step.
 

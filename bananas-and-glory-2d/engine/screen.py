@@ -138,9 +138,10 @@ class Screen:
             self._shade_picture = self.gl.texture((size[0] // 4 + 1, size[1] // 4 + 1), 4)
             self._shade = self.gl.framebuffer([self._shade_picture])
 
-    def begin(self) -> None:
+    def begin(self, has_pictures: bool = True) -> None:
+        """has_pictures: False while they are still being made; then only the canvas can be used."""
         self._fit()
-        if not self._is_packed:
+        if has_pictures and not self._is_packed:
             self._pack()
         self._frame.use()
         self._frame.clear(0, 0, 0, 1)

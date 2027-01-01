@@ -4,6 +4,9 @@ par: 55
 sign 1: Arrow keys or WASD to run, Space to jump. Hold it to jump higher
 sign 2: Space again in the air: a second jump
 sign 3: Jump on animals, or spin at them with X or Shift
+pad 1: Left stick to run, {A} to jump. Hold it to jump higher
+pad 2: {A} again in the air: a second jump
+pad 3: Jump on animals, or spin at them with {X}
 
 --- hello
 .

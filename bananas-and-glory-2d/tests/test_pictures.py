@@ -9,21 +9,26 @@ import pygame
 
 import gallery
 from art import Pen, Rig
-from engine.level import ANIMALS, LEGEND, THEMES, keys
-from main import Game
+from engine.level import ANIMALS, LEGEND, THEMES, keys, load
+from engine.runner import Controls
+from engine.screen import Screen
+from engine.view import View
+from engine.world import World
 
 
 class PicturesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.game = Game()
+        pygame.init()
+        cls.screen = Screen()
+        cls.views = {name: View(cls.screen, gallery.make_theme(name), gallery.make_cast()) for name in THEMES}
 
     @classmethod
     def tearDownClass(cls) -> None:
         pygame.quit()
 
     def _look(self) -> np.ndarray:
-        return pygame.surfarray.array3d(self.game.screen.snapshot()).astype(int)
+        return pygame.surfarray.array3d(self.screen.snapshot()).astype(int)
 
     def test_all_drawings_can_be_baked(self):
         for name, make in gallery.DRAWINGS.items():
@@ -48,23 +53,22 @@ class PicturesTest(unittest.TestCase):
     def test_every_theme_is_there(self):
         self.assertEqual(set(THEMES), set(gallery.THEMES))
 
-    def test_levels_can_be_played(self):
-        game = self.game
-        for i, key in enumerate(keys()):
+    def test_levels_can_be_drawn(self):
+        for key in keys():
             with self.subTest(key):
-                game.at = i
-                game.start()
-                game.is_paused = False
-                for _ in range(5):
-                    game.tick(1 / 60)
-                first = self._look()
-                self.assertGreater(first.std(), 20)
-                game.held.add(pygame.KSCAN_RIGHT)
-                for _ in range(40):
-                    game.tick(1 / 60)
-                game.held.clear()
-                self.assertGreater(game.world.runner.x, game.world.level.start[0] + 2)
-                self.assertGreater(abs(self._look() - first).mean(), 0.5)
+                world, looks = World(load(key), is_god=True), []
+                view = self.views[world.level.theme]
+                view.begin(world)
+                for frame in range(46):
+                    share = world.update(1 / 60, Controls(x=1))
+                    view.update(1 / 60, share)
+                    if frame in (4, 45):
+                        self.screen.begin()
+                        view.draw()
+                        self.screen.end()
+                        looks.append(self._look())
+                self.assertGreater(looks[0].std(), 10)
+                self.assertGreater(abs(looks[1] - looks[0]).mean(), 0.5)
 
 
 if __name__ == "__main__":

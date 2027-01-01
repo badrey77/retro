@@ -126,6 +126,22 @@ def ring() -> Pen:
     return p.shape(np.concatenate((outer, outer[:1], inner[:1], inner[::-1])), (255, 255, 255), soft=1.0)
 
 
+def badge() -> Pen:
+    """The icon of the game: a face that has seen a banana."""
+    fur, face = Paint((150, 92, 52), grain=(6, 10, 0.16)), (246, 206, 158)
+    p = Pen(line=3).shape(rounded(box(-64, -64, 64, 64), 24), Paint((74, 186, 176), 0.25, bottom=(38, 118, 140)))
+    for side in (-1, 1):
+        p.shape(ellipse(side * 42, 8, 17, 18), fur).shape(ellipse(side * 43, 7, 9, 10), (238, 160, 130), inside=True)
+    for x, lean in ((-9, -8), (1, 2), (10, 11)):
+        p.shape(leaf((x, 36), (x + lean, 62), 11, 2), fur)
+    p.shape(ellipse(0, 11, 42, 39), fur)
+    p.shape(blob((-28, 14), (-16, 31), (0, 22), (16, 31), (28, 14), (26, -12), (0, -24), (-26, -12)), face, inside=True)
+    for x in (-13, 13):
+        p.shape(ellipse(x, 13, 10.5, 12), (255, 255, 255), line=1.6).shape(ellipse(x + 1, 9, 5, 6.5), Paint((44, 26, 34), 0), inside=True).shape(circle(x + 3, 12, 2), Paint((255, 255, 255), 0), inside=True)
+    p.shape(ellipse(0, -3, 6, 4), (70, 40, 40), line=0)
+    return p.add(banana(), 2, -25, 2.2)
+
+
 FOR_ENGINE = {"b": (banana, 2.0), "G": (golden_banana, 2.0), "h": (heart, 2.0), "C": (totem, 2.0), "C+": (lambda: totem(True), 2.0), "F": (goal, 1.75), "o": (spring, 2.0), "*": (lamp, 2.0), "sign": (sign, 2.0),
               "glow": (glow, 2.0), "spark": (spark, 2.0), "dust": (dust, 1.5), "drop": (water_drop, 2.0), "ring": (ring, 2.0)}
-DRAWINGS = {"banana": banana, "golden-banana": golden_banana, "heart": heart, "totem": totem, "totem-lit": lambda: totem(True), "goal": goal, "spring": spring, "lamp": lamp, "sign": sign}
+DRAWINGS = {"banana": banana, "golden-banana": golden_banana, "heart": heart, "totem": totem, "totem-lit": lambda: totem(True), "goal": goal, "spring": spring, "lamp": lamp, "sign": sign, "badge": badge}
