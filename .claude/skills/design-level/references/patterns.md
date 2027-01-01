@@ -10,14 +10,14 @@ Blocks to start from. Change the numbers, and add the level's own idea. All were
 ###############
 ```
 
-**The safe lesson.** Crumbling ground over a ditch; the steps lead out again.
+**The safe lesson.** Crumbling ground over a ditch; the steps lead out again. Leave open air above the steps and one tile before them: the stones grow back, and whoever is below a closed roof stays there.
 ```
 ....b.b.b......
 ...............
-####%%%%%##....
-####.....##....
-####....###....
-####...########
+####%%%%...####
+####.......####
+####.....######
+####....#######
 ###############
 ```
 
@@ -76,6 +76,18 @@ Blocks to start from. Change the numbers, and add the level's own idea. All were
 ........##
 ........##
 ##########
+```
+
+**The false floor.** The cave below can be seen, and so can the way out. Only somebody who lets the ground break gets in. The ledge lies in the floor, with a vine up to it.
+```
+...............
+...............
+####%%%###==###
+##.........|.##
+##.........|.##
+##.........|.##
+##...G.....|.##
+###############
 ```
 
 **The secret under the edge.** Whoever looks back to the left under the cliff finds it.

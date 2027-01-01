@@ -28,7 +28,7 @@ def soil() -> Pen:
     return p
 
 
-def grass_cap(number: int, left: bool, right: bool) -> Pen:
+def grass_cap(number: int, left: bool, right: bool, main=GRASS, light=LIGHT_GRASS, deep=DEEP_GRASS, ink=(30, 72, 48), is_moss: bool = False) -> Pen:
     """Hangs over the edge of the ground. Everything meets at the same height at the borders of a tile."""
     p, r = Pen(line=3.0, lit=False), Random(number)
     a, b = -6.0 if left else 0.0, TILE + (6.0 if right else 0.0)
@@ -40,21 +40,24 @@ def grass_cap(number: int, left: bool, right: bool) -> Pen:
     end = [(b - 1, -11), (b, -2), (b - 3, 5)] if right else [(TILE, -13), (TILE, 7)]
     top = [(TILE * k / 6, 7 + 1.2 * math.sin(k * math.pi / 3 * 2) * (0 < k < 6)) for k in range(6, -1, -1)]
     outline = start + low[::-1] + end + top
-    p.shape(outline, Paint(GRASS, 0), ink=(30, 72, 48))
-    p.shape([(-9, -4), *[(x, y + 6) for x, y in low[::-1]], (TILE + 9, -4), (TILE + 9, -40), (-9, -40)], Paint(DEEP_GRASS, 0), inside=True, opacity=0.55)
-    p.shape(box(-9, 2.5, TILE + 9, 12), Paint(LIGHT_GRASS, 0), inside=True)
+    p.shape(outline, Paint(main, 0), ink=ink)
+    p.shape([(-9, -4), *[(x, y + 6) for x, y in low[::-1]], (TILE + 9, -4), (TILE + 9, -40), (-9, -40)], Paint(deep, 0), inside=True, opacity=0.55)
+    p.shape(box(-9, 2.5, TILE + 9, 12), Paint(light, 0), inside=True)
     for i in range(3):
         x = 10 + i * 21 + r.uniform(-4, 4)
-        p.shape(leaf((x, 4), (x + r.uniform(-5, 5), r.uniform(12, 18)), 5), Paint(LIGHT_GRASS if i % 2 else GRASS, 0), ink=(30, 72, 48), line=1.6)
+        if is_moss:
+            p.shape(ellipse(x, 5, r.uniform(5, 9), r.uniform(4, 6)), Paint(light if i % 2 else main, 0), line=0)
+        else:
+            p.shape(leaf((x, 4), (x + r.uniform(-5, 5), r.uniform(12, 18)), 5), Paint(light if i % 2 else main, 0), ink=ink, line=1.6)
     return p
 
 
-def ledge(left: bool, right: bool) -> Pen:
+def ledge(left: bool, right: bool, wood=WOOD) -> Pen:
     """A wooden bridge, one tile of it."""
     p = Pen(line=2.6)
     for i in range(3):
         x = i * TILE / 3
-        p.shape(rounded(box(x + 0.8, -13 - (i % 2), x + TILE / 3 - 0.8, 0), 2.5), Paint(shaded(WOOD, (-0.06, 0.08, 0)[i]), 0.7, grain=(3, 14, 0.25)))
+        p.shape(rounded(box(x + 0.8, -13 - (i % 2), x + TILE / 3 - 0.8, 0), 2.5), Paint(shaded(wood, (-0.06, 0.08, 0)[i]), 0.7, grain=(3, 14, 0.25)))
     p.shape(ribbon(((-1 + 4 * left, -5), (TILE / 2, -7), (TILE + 1 - 4 * right, -5)), 3.4), Paint((240, 206, 130)), line=1.4)
     for x, ends in ((7, left), (TILE - 7, right)):
         if ends:
@@ -62,19 +65,19 @@ def ledge(left: bool, right: bool) -> Pen:
     return p
 
 
-def crumbling() -> Pen:
+def crumbling(color=(190, 168, 138), crack=(92, 70, 66)) -> Pen:
     p = Pen()
     for x, y, w, h, k in ((1, -30, 30, 30, 0), (32, -27, 31, 27, 0.08), (14, -46, 34, 20, -0.15)):
-        p.shape(rounded([(x, y + 5), (x + w * 0.4, y), (x + w, y + 7), (x + w, y + h), (x, y + h)], 5), Paint(shaded((190, 168, 138), k), 0.9, grain=(7, 7, 0.22)))
-    p.shape(ribbon(((18, -2), (22, -12), (16, -20), (21, -29)), (2.4, 1.6, 0.8)), (92, 70, 66), line=0).shape(ribbon(((46, -1), (42, -10), (48, -19)), (2.4, 0.8)), (92, 70, 66), line=0)
+        p.shape(rounded([(x, y + 5), (x + w * 0.4, y), (x + w, y + 7), (x + w, y + h), (x, y + h)], 5), Paint(shaded(color, k), 0.9, grain=(7, 7, 0.22)))
+    p.shape(ribbon(((18, -2), (22, -12), (16, -20), (21, -29)), (2.4, 1.6, 0.8)), crack, line=0).shape(ribbon(((46, -1), (42, -10), (48, -19)), (2.4, 0.8)), crack, line=0)
     return p
 
 
-def raft() -> Pen:
+def raft(wood=WOOD) -> Pen:
     p = Pen()
     for i in range(5):
         x = -62 + i * 25.5
-        p.shape(capsule((x + 11, -3), (x + 11, -18), 11, 10), Paint(shaded(WOOD, (0, 0.1, -0.08, 0.06, 0)[i]), grain=(3, 12, 0.25)))
+        p.shape(capsule((x + 11, -3), (x + 11, -18), 11, 10), Paint(shaded(wood, (0, 0.1, -0.08, 0.06, 0)[i]), grain=(3, 12, 0.25)))
     for y in (-6, -18):
         p.shape(capsule((-60, y), (60, y), 3), Paint((242, 208, 130)), line=1.5)
     return p
@@ -89,11 +92,11 @@ def thorns(seed: int) -> Pen:
     return p
 
 
-def vine() -> Pen:
+def vine(stem=(116, 156, 56), leaves=(GRASS, (132, 206, 76))) -> Pen:
     """One tile of it; the next one continues at y = TILE."""
     p = Pen(line=2.2)
-    p.shape(ribbon([(5 * math.sin(k * math.pi / 4), k * TILE / 8 - 1) for k in range(9)] + [(0, TILE + 2)], 8), Paint((116, 156, 56), grain=(3, 9, 0.25)))
-    p.shape(leaf((3, 18), (27, 28), 15, -3), Paint(GRASS)).shape(leaf((-3, 44), (-26, 52), 14, 3), Paint((132, 206, 76)))
+    p.shape(ribbon([(5 * math.sin(k * math.pi / 4), k * TILE / 8 - 1) for k in range(9)] + [(0, TILE + 2)], 8), Paint(stem, grain=(3, 9, 0.25)))
+    p.shape(leaf((3, 18), (27, 28), 15, -3), Paint(leaves[0])).shape(leaf((-3, 44), (-26, 52), 14, 3), Paint(leaves[1]))
     return p
 
 
@@ -237,7 +240,7 @@ def make_theme() -> Theme:
     tiles = Tileset(soil(), grass_cap, INK)
     layers = [Layer(hills().bake(0.8), 0.08, 90), Layer(far_trees((132, 198, 168), (146, 190, 164), 430, 15, 20, 3, 76, 0.5).bake(0.9), 0.18, 20),
               Layer(far_trees((104, 184, 140), (128, 160, 130), 520, 9, 34, 5, 104, 0.35).bake(1.0), 0.34, -10), Layer(shafts().bake(0.5), 0.42, 0), Layer(undergrowth((82, 168, 116), 190, 6).bake(1.0), 0.50, -30),
-              Layer(canopy().bake(0.8), 1.35, 20)]
+              Layer(canopy().bake(0.8), 1.35, 20, True)]
     props = [Prop(fern().bake(1.75), 2), Prop(bush().bake(1.75), 1.4, 2), Prop(flower().bake(1.75), 1.0), Prop(flower((255, 190, 70)).bake(1.75), 0.7), Prop(flower((140, 130, 255)).bake(1.75), 0.6),
              Prop(mushrooms().bake(1.75), 0.8), Prop(stone().bake(1.75), 0.7), Prop(small_tree().bake(1.75), 1.0, 3), Prop(flower((255, 250, 240)).bake(1.75), 0.4, 1, True)]
     return Theme(((70, 176, 212), (156, 222, 214), (250, 244, 196)), layers, tiles, {(a, b): ledge(a, b).bake(1.75) for a in (False, True) for b in (False, True)}, crumbling().bake(1.75), raft().bake(1.75),

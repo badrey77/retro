@@ -66,7 +66,7 @@ class Report:
 
 
 class _Still:
-    """The level as the runner sees it, with crumbling ground that holds."""
+    """The level as the runner sees it, with crumbling ground that holds while one jumps."""
 
     def __init__(self, level: Level) -> None:
         self.cell, self.vines, self.springs = level.cell, level.vines, level.springs
@@ -151,6 +151,8 @@ class Solver:
             row = r - 1
             if self.level.cell(c, row) == LEDGE and (c, row) in self.level.vines:
                 yield ("vine", c, row), Jump(None, [(c + 0.5, r)])
+            if self.level.cell(c, row) == CRUMBLE:
+                yield from self._drop(c, row)
             # from the middle of a long floor nothing new can be reached
             inside = all(self._stands(c + k, r) for k in (-3, -2, -1, 1, 2, 3)) and c % 3
             if inside and not any(a < c < b for a, b in self._moving) and not any((c, r + k) in self.level.vines for k in range(1, 4)):
@@ -183,6 +185,16 @@ class Solver:
                 self._touch(x, y)
                 for plan in PLANS:
                     yield from self._fly(x + plan.way * (0.5 if plan.jumps else 1.0), y, plan.way * Runner.PACE * 0.9, plan, time, raft=place[1])
+
+    def _drop(self, c: int, row: int):
+        """Waiting on crumbling ground until it gives way."""
+        level, top = self.level, row + 1
+        while row >= 0 and level.cell(c, row) in (0, CRUMBLE) and (c, row) not in level.water and (c, row) not in level.thorns:
+            row -= 1
+        if row >= 0 and self._stands(c, row + 1):
+            for r in range(row + 1, top):
+                self._touch(c + 0.5, r)
+            yield ("cell", c, row + 1), Jump(None, [(c + 0.5, top), (c + 0.5, row + 1)])
 
     def _fly(self, x: float, y: float, vx: float, plan: Plan, time: float, climbs: bool = False, raft: int | None = None):
         rafts = [Raft(t) for t, (a, b) in zip(self.level.tracks, self._moving)]

@@ -135,6 +135,8 @@ class Screen:
             self._picture = self.gl.texture(size, 4)
             self._frame = self.gl.framebuffer([self._picture])
             self._last = self.gl.framebuffer([self.gl.texture(size, 4)])
+            self._shade_picture = self.gl.texture((size[0] // 4 + 1, size[1] // 4 + 1), 4)
+            self._shade = self.gl.framebuffer([self._shade_picture])
 
     def begin(self) -> None:
         self._fit()
@@ -151,6 +153,19 @@ class Screen:
         program["high"], program["middle"], program["low"] = (tuple(c / 255 for c in color) for color in (high, middle, low))
         self.gl.disable(moderngl.BLEND)
         quad.render(moderngl.TRIANGLE_STRIP)
+
+    def darken(self, rest, draw) -> None:
+        """Night falls over everything drawn so far. rest: the colour that is left, 0 to 1. draw: draws the lights, with a negative alpha."""
+        self.flush()
+        self._shade.use()
+        self._shade.clear(*rest, 1)
+        draw()
+        self.flush()
+        self._frame.use()
+        self.gl.enable_only(moderngl.BLEND)
+        self.gl.blend_func = moderngl.ZERO, moderngl.SRC_COLOR
+        self._shade_picture.use(0)
+        self._passes["plain"][1].render(moderngl.TRIANGLE_STRIP)
 
     def look(self, x: float, y: float, zoom: float = 1.0) -> None:
         """Which place (in units) is in the middle of the screen, for everything that is drawn next."""

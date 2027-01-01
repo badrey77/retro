@@ -46,9 +46,15 @@ Sections are joined from left to right with their **last lines at the same heigh
 | `m---` raft, 2 wide, with its track; `:` for up and down | `P` start | `F` goal | `C` checkpoint |
 | `b` banana | `G` golden banana, exactly 3 | `h` heart | `1`-`9` signs |
 | `s` snake, walks | `B` boar, charges, wants 8 tiles | `f` bat, up and down 1.4 | `t` toucan, to and fro 2.6 |
-| `j` frog, leaps 3 up on the spot every 2.4 s | | | |
+| `j` frog, leaps 3 up on the spot every 2.4 s | `w` spider, drops when somebody is within 4.5 | `k` crystal snail, slow: spin only | `*` lamp, lights 5 tiles around |
 
 `python -c "from engine.level import LEGEND; print(LEGEND)"` prints the letters that exist now, if this table has grown old. Animals, signs, `P`, `C` and `F` stand **in the row directly above the ground**. The goal is 3 tiles high and wide.
+
+**Caves.** `roof: 2` in the head fills the air above every section with rock, and adds 2 rows above the highest; so the rows you write for a section are the height of that cave. Change it from section to section, and leave 7 free rows or more where people jump twice.
+
+**Darkness.** `dark: 0.84` in the head. The monkey carries a small light; lamps, checkpoints, golden bananas and the goal shine, and bananas and animals glimmer. Put a lamp wherever somebody has to land, 12 to 16 tiles apart, and let bananas mark the way between them. Darkness hides the scenery, never a danger: no thorns outside the light.
+
+**Spiders** hang 1 or 2 rows below a ceiling. With 7 free rows below one can run through; with 4 one has to wait until it has dropped. Both are good, but say which by showing the first one over safe ground.
 
 Make the map 13 rows high or a little more: the screen shows 13.5 rows and 24 columns. Use 16 to 24 rows when the level climbs. Put 2 to 4 rows of ground or water at the bottom, so that the picture does not end in the air.
 
@@ -110,4 +116,5 @@ Read `references/patterns.md` for building blocks that work, if you want a start
 - *cannot be reached*: count the rows and compare with the table. Often a thing floats one row too high, or a ledge lies 6 above the floor.
 - *no way back*: a pit that neither kills nor lets out. Fill it with `~`, or add a step or a vine.
 - *an animal near a checkpoint*: move the animal, not the checkpoint.
-- The solver does not know animals, and crumbling ground holds still for it. So look yourself whether a jump over a boar has room for the boar, and never ask for waiting on `%`.
+- *no way back* below crumbling ground: the stones grow back. Leave the steps out of the cellar under open air, or hang a vine below a ledge.
+- The solver does not know animals, and it can stand on crumbling ground as long as it likes. So look yourself whether a jump over a boar has room for the boar, and never ask for waiting on `%`.

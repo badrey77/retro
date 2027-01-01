@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from art import Paint, Pen, Rig, blob, capsule, ellipse, leaf, ribbon, spikes
+from art import Paint, Pen, Rig, blob, capsule, circle, ellipse, leaf, ribbon, spikes
 
 DARK, WHITE = (38, 24, 34), (255, 255, 255)
 
@@ -184,4 +184,86 @@ def make_frog() -> Rig:
     r.clip("calm", 1.1, wait)
     r.clip("angry", 0.5, leap)
     r.clip("tired", 0.5, {0: {"body": (0, 0, -4, 0.86), "thigh1": 8, "thigh2": 8}, 0.6: {}}, loops=False)
+    return r
+
+
+def make_spider() -> Rig:
+    """Round, striped, on eight thin legs. 48 units high, and it hangs on a thread that the engine draws."""
+    coat, leg, far, stripe = Paint((240, 124, 54), grain=(3, 5, 0.15)), (92, 46, 66), (64, 34, 58), (112, 44, 62)
+    r = Rig(density=2.0)
+    r.bone("root", None, 0, 0)
+    r.bone("body", "root", 0, 24)
+    # near legs in front, far ones behind; the knees are higher than the back
+    for i, (x, out, knee) in enumerate(((-12, -122, 104), (-8, -96, 66), (13, 122, -104), (11, 96, -66), (-9, -142, 112), (10, 142, -112), (-9, -106, 88), (11, 106, -88))):
+        near = i < 4
+        r.bone(f"leg{i}", "body", x, 0, out)
+        r.bone(f"foot{i}", f"leg{i}", 0, -27, knee)
+        r.part(f"leg{i}", Pen().shape(capsule((0, 0), (0, -27), 2.9, 2.3), leg if near else far), 3 if near else 0)
+        r.part(f"foot{i}", Pen().shape(blob((-2.5, 2), (-2, -14), (0, -29), (2, -14), (2.5, 2)), leg if near else far), 3 if near else 0)
+    p = Pen().shape(ellipse(-2, 3, 21, 19.5), coat)
+    for k in (-15, -4, 7):
+        p.shape(ribbon(((k - 5, 26), (k - 7, 8), (k - 2, -3)), (7, 5, 0)), stripe, inside=True)
+    p.shape(ellipse(2, -19, 20, 11), (255, 206, 142), inside=True)
+    r.part("body", p, 2)
+    r.bone("head", "body", 7, -3)
+    h = Pen(line=2).shape(ellipse(1, 0, 13.5, 11.5), coat)
+    for x in (-1, 7):
+        h.shape(blob((x - 2.2, -7), (x + 2.2, -7), (x + 0.5, -14)), Paint(WHITE, 0), line=1.1)
+    _eye(h, 9, 2.5, 5, WHITE, lid=(206, 88, 44))
+    _eye(h, -1.5, 3, 5.8, WHITE, lid=(206, 88, 44))
+    h.shape(circle(-7, 10, 2.4), DARK, line=0).shape(circle(4, 11.5, 2.4), DARK, line=0)
+    r.part("head", h, 4)
+
+    def sway(much: float, spread: float):
+        def pose(t: float) -> dict:
+            a = t * math.tau
+            legs = {}
+            for i in range(8):
+                side = -1 if i in (0, 1, 4, 6) else 1
+                legs[f"leg{i}"] = side * spread + 0.6 * much * math.sin(a + i * 1.3)
+                legs[f"foot{i}"] = -side * spread * 0.5 + 0.8 * much * math.sin(a + i * 1.3 - 0.8)
+            return legs | {"body": 2 * math.sin(a), "head": -3 * math.sin(a - 1)}
+        return pose
+    r.clip("calm", 1.3, sway(6, 0))
+    r.clip("angry", 0.16, sway(7, 22))
+    r.clip("tired", 0.7, sway(9, -8))
+    return r
+
+
+def make_snail() -> Rig:
+    """52 units high without its horns. The shell wears the colours of thorns, and that is meant as a warning."""
+    skin, shell = Paint((250, 196, 158), grain=(5, 4, 0.12)), Paint((122, 78, 150), grain=(5, 5, 0.2))
+    r = Rig(density=2.0)
+    r.bone("root", None, 0, 0)
+    r.bone("foot", "root", 0, 0)
+    p = Pen().shape(blob((-40, 1), (-26, 11), (4, 15), (24, 16), (33, 7), (30, 0), (-4, -2)), skin)
+    p.shape(blob((-40, -2), (0, 4), (34, 3), (34, -8), (-40, -8)), (222, 138, 128), inside=True)
+    r.part("foot", p, 1)
+    r.bone("shell", "foot", -7, 9)
+    s = Pen()
+    for a, high in ((78, 40), (46, 42), (14, 46), (-18, 44), (-50, 40)):       # crystals, behind the shell
+        u, v = -math.sin(math.radians(a)), math.cos(math.radians(a))
+        w = (-v * 8, u * 8)
+        base, tip = (u * 14, 14 + v * 14), (u * high, 14 + v * high)
+        s.shape([(base[0] + w[0], base[1] + w[1]), tip, (base[0] - w[0], base[1] - w[1])], Paint((168, 84, 160), 0.7, glow=0.2))
+        s.shape([(u * high * 0.74 + w[0], 14 + v * high * 0.74 + w[1]), tip, (u * high * 0.74 - w[0], 14 + v * high * 0.74 - w[1])], (255, 132, 122), inside=True)
+    s.shape(blob((-23, 2), (-22, 22), (-4, 36), (17, 29), (23, 10), (17, 0), (-8, -3)), shell)
+    turn = [(2 + math.cos(k) * (15 - k * 1.5), 15 + math.sin(k) * (14 - k * 1.45)) for k in (i * 0.5 - 1.2 for i in range(19))]
+    s.shape(ribbon(turn, (4.5, 3.5, 1.5)), (206, 150, 222), inside=True)
+    r.part("shell", s, 2)
+    r.bone("head", "foot", 26, 8)
+    for i, x, high, group in ((2, 7, 21, 0), (1, 0, 24, 4)):
+        r.bone(f"horn{i}", "head", x, 8, -10)
+        r.part(f"horn{i}", _eye(Pen().shape(capsule((0, 0), (0, high), 3.2, 2.6), skin), 1.5, high + 3, 5.4, WHITE, lid=(222, 138, 128)), group)
+    h = Pen().shape(blob((-12, -7), (-9, 8), (3, 13), (14, 6), (15, -3), (4, -8)), skin)
+    h.shape(ribbon(((5, -1), (10, -2.5), (15, 0)), (0.8, 2, 0.8)), DARK, inside=True)
+    h.shape(ellipse(4, 2, 3, 2), (240, 140, 128), inside=True)
+    r.part("head", h, 3)
+
+    def creep(t: float) -> dict:
+        a = t * math.tau
+        k = math.sin(a)
+        return {"foot": (0, 0, 0, 1 + 0.05 * k), "shell": (3 * math.sin(a - 0.8), 1.5 * k, 0, 1), "head": (3 * k, 2 * k, 0, 1), "horn1": 9 * math.sin(a - 1), "horn2": 9 * math.sin(a - 1.6)}
+    for name in ("calm", "angry", "tired"):
+        r.clip(name, 1.2, creep)
     return r

@@ -8,7 +8,7 @@ from .runner import Runner
 from .solver import Report, solve
 
 WRONG, CAREFUL = "WRONG", "careful"
-NAMES = {"s": "snake", "B": "boar", "j": "frog"}        # those who stand on the ground
+NAMES = {"s": "snake", "B": "boar", "j": "frog", "k": "snail"}        # those who stand on the ground
 
 
 @dataclass(frozen=True)
@@ -48,19 +48,30 @@ def judge(level: Level, report: Report | None = None) -> tuple[Report, list[Note
     start = level.start[0]
     safe_spots = [(t.x, t.y, "checkpoint") for t in level.of("C")] + [(*level.start, "start")]
     for t in level.things:
-        if t.kind in "sBtj":
+        if t.kind in "sBtjwk":
             for x, y, what in safe_spots:
                 if abs(t.x - x) < 5 and abs(t.y - y) < 3:
                     say(CAREFUL, f"an animal {abs(t.x - x):.0f} tiles from the {what} at {where(x)}: whoever comes back there is bitten at once", t.x)
-        if t.kind in "sBj":
+        if t.kind in "sBjk":
             floor = level.cell(int(t.x), int(t.y) - 1)
             if floor not in (SOLID, LEDGE):
                 say(WRONG, f"the {NAMES[t.kind]} at {where(t.x)} has no ground under it", t.x)
             else:
                 room = _room(level, int(t.x), int(t.y))
-                least = {"s": 4, "B": 8, "j": 1}[t.kind]
+                least = {"s": 4, "B": 8, "j": 1, "k": 3}[t.kind]
                 if room < least:
                     say(CAREFUL, f"the {NAMES[t.kind]} at {where(t.x)} has {room} tiles; it wants {least}", t.x)
+        if t.kind == "w":
+            high = next((n for n in range(1, 12) if level.cell(int(t.x), int(t.y) - n)), 12)
+            if high < 4:
+                say(CAREFUL, f"the spider at {where(t.x)} hangs {high - 1} above the floor; below 3 nobody gets past it", t.x)
+            if not any(level.cell(int(t.x), int(t.y) + n) == SOLID for n in range(1, 4)):
+                say(CAREFUL, f"the spider at {where(t.x)} has no ceiling within 3 tiles to hang from", t.x)
+    if level.dark > 0.3:
+        bright = sorted([start, *(t.x for t in level.things if t.kind in "*CGF")])
+        for a, b in zip(bright, bright[1:]):
+            if b - a > 18:
+                say(CAREFUL, f"{b - a:.0f} tiles without a light from {where(a)}; a lamp shows 5 to each side", a)
     for c, r in sorted(level.thorns):
         if (c - 1, r) not in level.thorns:
             n = 1
@@ -76,7 +87,7 @@ def judge(level: Level, report: Report | None = None) -> tuple[Report, list[Note
             if b - a > 75:
                 say(CAREFUL, f"{b - a:.0f} tiles without a checkpoint before the {what} at {where(b)}; 40 to 70 are good", b)
         # dull: nothing but a floor
-        busy = {int(t.x) for t in level.things if t.kind not in "PF"} | {c for c, _ in level.thorns | level.springs | level.vines | level.water} | {int(t.ax) for t in level.tracks}
+        busy = {int(t.x) for t in level.things if t.kind not in "PF*"} | {c for c, _ in level.thorns | level.springs | level.vines | level.water} | {int(t.ax) for t in level.tracks}
         busy |= {c for c in range(1, level.width) if _floor(level, c) != _floor(level, c - 1)}
         last = int(start)
         for c in [*sorted(busy), int(level.of("F")[0].x)]:

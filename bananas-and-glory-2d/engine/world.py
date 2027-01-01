@@ -27,16 +27,21 @@ class Pickup:
 
 
 class Foe:
-    """Habits by letter: s walks, B charges, f flies up and down, t flies to and fro, j leaps. x is the middle, y the feet."""
+    """Habits by letter: s walks, B charges, f flies up and down, t flies to and fro, j leaps, w drops on a thread, k creeps. x is the middle, y the feet."""
 
-    SIZE = {"s": (0.42, 0.5), "B": (0.55, 0.9), "f": (0.38, 0.6), "t": (0.42, 0.6), "j": (0.42, 0.7)}      # half its width, and its height
+    SIZE = {"s": (0.42, 0.5), "B": (0.55, 0.9), "f": (0.38, 0.6), "t": (0.42, 0.6), "j": (0.42, 0.7), "w": (0.42, 0.75), "k": (0.5, 0.8)}      # half its width, and its height
     WALK, CHARGE, SIGHT = 1.6, 6.2, 7.0
+    SHARP = "k"                   # whoever jumps on these is sorry
 
     def __init__(self, thing: Thing, level: Level) -> None:
         self.kind, self.x, self.y = thing.kind, thing.x, thing.y
         self.home = thing.x, thing.y
         self.half, self.high = self.SIZE[thing.kind]
         self.side, self.mood, self.timer = -1, "calm", 0.0      # calm, angry, tired, gone
+        # the spider: where its thread is fixed, and how far down it gets
+        c, row = int(thing.x), int(thing.y)
+        self.top = next((r for r in range(row + 1, level.height) if level.cell(c, r) == SOLID), level.height)
+        self.bottom = next((r + 1 for r in range(row - 1, max(-1, row - 10), -1) if level.cell(c, r) or (c, r) in level.water), max(0, row - 9)) + 0.15
         # how far it can walk without falling or running into something
         self.low, self.most = thing.x, thing.x
         row = int(thing.y)
@@ -69,8 +74,10 @@ class Foe:
             self.mood = "angry" if t > 0 else "tired" if t < -1.2 else "calm"
             self.side = 1 if runner.x > self.x else -1
             return ""
+        if self.kind == "w":
+            return self._hunt(runner)
         told = ""
-        pace = self.WALK
+        pace = self.WALK * (0.45 if self.kind == "k" else 1)
         if self.kind == "B":
             off = runner.x - self.x
             sees = abs(off) < self.SIGHT and abs(runner.y - self.y) < 1.6 and self.low - 1 < runner.x < self.most + 1
@@ -90,6 +97,22 @@ class Foe:
             self.side = -self.side
             if self.mood == "angry" and self.timer > 0.5:
                 self.mood, self.timer = "tired", 0.0
+        return told
+
+    def _hunt(self, runner: Runner) -> str:
+        """The spider. High above, one can run through below it; where the ceiling is low, one has to wait."""
+        off, told = runner.x - self.x, ""
+        self.side = 1 if off > 0 else -1
+        if self.mood == "calm":
+            self.y = min(self.home[1], self.y + 2.6 * STEP)
+            if self.y == self.home[1] and abs(off) < 4.5 and -1 < self.y - runner.y < 10:
+                self.mood, self.timer, told = "angry", 0.0, "growl"
+        elif self.mood == "angry" and self.timer > 0.3:      # it trembles first
+            self.y = max(self.bottom, self.y - 14 * STEP)
+            if self.y == self.bottom:
+                self.mood, self.timer = "tired", 0.0
+        elif self.mood == "tired" and self.timer > 0.7:
+            self.mood = "calm"
         return told
 
 
@@ -205,7 +228,7 @@ class World:
         reach = 0.75 if r.spin > 0 else 0.0
         if abs(foe.x - r.x) > foe.half + r.HALF - 0.08 + reach or not -r.HIGH + 0.15 < r.y - foe.y < foe.high:
             return
-        if r.spin > 0 or r.vy < -1 and r.y - foe.y > foe.high * 0.35:
+        if r.spin > 0 or foe.kind not in foe.SHARP and r.vy < -1 and r.y - foe.y > foe.high * 0.35:
             foe.mood, foe.timer = "gone", 0.0
             if r.spin <= 0:
                 r.vy, r.can_double, r.since_ground = r.JUMP * 0.8, True, 99.0

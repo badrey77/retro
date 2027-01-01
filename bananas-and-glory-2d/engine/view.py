@@ -68,8 +68,8 @@ class View:
     def _place_ground(self, what: int) -> None:
         level, tiles, s = self.world.level, self.theme.tiles, self.screen
         for c in range(-3, level.width + 3):
-            for r in range(-2, level.height + (8 if not 0 <= c < level.width else 0)):
-                solid = lambda c, r: not self._open(c, max(0, r) if r < level.height else r) or not 0 <= c < level.width
+            for r in range(-2, level.height + (8 if not 0 <= c < level.width else 2)):
+                solid = lambda c, r: not 0 <= c < level.width or not self._open(c, min(level.height - 1, max(0, r)))      # goes on above and below
                 if not solid(c, r):
                     continue
                 around = UP * solid(c, r + 1) | RIGHT * solid(c + 1, r) | DOWN * (solid(c, r - 1) or r <= 0) | LEFT * solid(c - 1, r)
@@ -221,6 +221,33 @@ class View:
             if layer.depth > 1:
                 self._layer(layer, x, y)
         s.look(x, y, cam.zoom)
+        dark = self.world.level.dark
+        if dark:
+            s.darken((1 - dark, 1 - dark * 0.97, 1 - dark * 0.90), self._lights)
+
+    def _lights(self) -> None:
+        """What shines in a dark level."""
+        world, t, glow = self.world, self.time, self.cast.things["glow"]
+
+        def light(x: float, y: float, tiles: float, color, much: float = 1.0) -> None:
+            if self._sees(x, tiles):
+                self.screen.sprite(glow, x * TILE, y * TILE, tiles * TILE * 2 / glow.size[0], tint=(*color, -much))
+        light(self._at[0], self._at[1] + 0.7, 6.5, (1.0, 0.92, 0.76))
+        light(self._at[0], self._at[1] + 0.7, 2.4, (1.0, 0.92, 0.76), 0.5)
+        for thing in world.level.things:
+            if thing.kind == "*":
+                for tiles, much in ((6.5 + 0.2 * math.sin(t * 2 + thing.x), 1.0), (3.0, 0.5)):
+                    light(thing.x, thing.y + 0.8, tiles, (0.62, 0.95, 1.0), much)
+            elif thing.kind == "F" or thing in world.reached:
+                light(thing.x, thing.y + 1.4, 6.0, (1.0, 0.86, 0.55))
+            elif thing.kind == "C":
+                light(thing.x, thing.y + 0.8, 2.4, (1.0, 0.8, 0.6), 0.6)
+        for p in world.pickups:
+            if not p.is_taken:
+                light(p.x, p.y, 3.2 if p.kind == "G" else 1.1, (1.0, 0.85, 0.5), 1.0 if p.kind == "G" else 0.6)
+        for f in world.foes:                     # never invisible, that would be mean
+            if f.mood != "gone":
+                light(f.x, f.y + 0.4, 1.5, (1.0, 0.6, 0.55), 0.7)
 
     def _layer(self, layer, x: float, y: float) -> None:
         s, zoom = self.screen, self.camera.zoom
@@ -230,7 +257,7 @@ class View:
         wide, shift = layer.sprite.size[0], x * zoom * layer.depth
         first = math.floor((shift - half_w) / wide)
         for i in range(first, math.floor((shift + half_w) / wide) + 1):
-            s.sprite(layer.sprite, i * wide - shift, layer.y - half_h - up * layer.depth * 0.6)
+            s.sprite(layer.sprite, i * wide - shift, layer.y - half_h - (0 if layer.hangs else up * layer.depth * 0.6))
 
     def _sees(self, x: float, room: float = 3.0) -> bool:
         return abs(x * TILE - self.camera.x) < self.camera.half[0] + room * TILE
@@ -270,6 +297,9 @@ class View:
                 s.sprite(things["C+" if is_on else "C"], x, y)
                 if is_on:
                     s.sprite(things["glow"], x, y + 105, 1.5 + 0.1 * math.sin(t * 9), tint=(1.0, 0.65, 0.25, -0.55))
+            elif thing.kind == "*":
+                s.sprite(things["*"], x, y)
+                s.sprite(things["glow"], x, y + 34, 2.0 + 0.1 * math.sin(t * 2 + thing.x), tint=(0.35, 0.9, 1.0, -0.40))
             elif thing.kind == "F":
                 s.sprite(things["F"], x, y)
                 s.sprite(things["glow"], x, y + 120, 2.6, tint=(1.0, 0.85, 0.35, -0.25 - 0.06 * math.sin(t * 3)))
@@ -287,6 +317,8 @@ class View:
             if not self._sees(f.x):
                 continue
             x, y = f.x * TILE, f.y * TILE
+            if f.kind == "w":                    # its thread stays when it is gone
+                s.rect(x - 1.3, y + 30, x + 1.3, f.top * TILE, (226, 232, 246), 0.85 if f.mood != "gone" else max(0.0, 0.85 - f.timer))
             if f.mood != "gone":
                 a.rig.draw(s, x, y, a.pose(), a.clip, flip=f.side < 0)
             elif f.timer < 0.7:                  # it tumbles away

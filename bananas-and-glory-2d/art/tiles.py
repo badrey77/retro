@@ -47,6 +47,9 @@ class Tileset:
                 bottom_up = [(px + x * r * max(0, 1 - py / r) ** 2 * (not has(DOWN)) + x * r * max(0, 1 - (TILE - py) / r) ** 2 * (not has(UP)), py) for px, py in bottom_up]
             bottom_up = ([(bottom_up[0][0], low)] if has(DOWN) else []) + bottom_up + ([(bottom_up[-1][0], high)] if has(UP) else [])
             points += bottom_up if x == 1 else bottom_up[::-1]
+        if not has(DOWN):                        # the lower edge is not straight either
+            a, b = (r if not has(LEFT) else 0.0), TILE - (r if not has(RIGHT) else 0.0)
+            points += [(x, 2.0 * abs(np.sin(x / TILE * np.pi * 2)) + 1.6 * np.sin(x / TILE * np.pi * 4)) for x in np.linspace(b, a, 11)]
         path = np.array(points, float)
         e = round(EDGE * density)
         sheet = _Sheet((n + 2 * e, n + 2 * e), -EDGE, -EDGE, density)

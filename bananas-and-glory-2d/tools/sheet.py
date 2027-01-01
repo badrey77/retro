@@ -17,7 +17,7 @@ from art import Pen, Rig, Sprite
 from engine.screen import Screen
 
 LIGHT, DARK = (150, 206, 190), (54, 84, 84)
-BIG = "hills", "undergrowth", "soil", "shafts"      # pictures as wide as the screen
+BIG = "hills", "undergrowth", "soil", "shafts", "rock", "walls", "pillars", "boulders"      # pictures as wide as the screen
 GAME = 720 / 13.5 / 64            # pixels per unit in a window of 1280 x 720
 
 
@@ -124,15 +124,22 @@ def main() -> None:
     pygame.init()
     folder = Path(__file__).resolve().parent.parent / "pictures"
     folder.mkdir(exist_ok=True)
+    unknown = [name for name in args.names if name not in DRAWINGS]
+    if unknown:
+        sys.exit(f"There is no drawing '{unknown[0]}'. There are: {', '.join(DRAWINGS)}")
+    if args.out and len(args.names) > 1:         # all of them on one page
+        screen = Screen()
+        everything(screen, {name: DRAWINGS[name] for name in args.names})
+        pygame.image.save(screen.snapshot(), args.out)
+        print(args.out)
+        return
     for name in args.names or ["all"]:
         screen = Screen()
         if name == "all":
             everything(screen, DRAWINGS)
-        elif name in DRAWINGS:
-            one(screen, name, _ready(DRAWINGS[name], 1.0 if name in BIG else 2.0))
         else:
-            sys.exit(f"There is no drawing '{name}'. There are: {', '.join(DRAWINGS)}")
-        path = Path(args.out) if args.out and len(args.names) < 2 else folder / f"{name}.png"
+            one(screen, name, _ready(DRAWINGS[name], 1.0 if name in BIG else 2.0))
+        path = Path(args.out) if args.out else folder / f"{name}.png"
         pygame.image.save(screen.snapshot(), path)
         print(path)
 

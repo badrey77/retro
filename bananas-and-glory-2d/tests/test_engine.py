@@ -7,7 +7,7 @@ from engine.critic import WRONG, judge
 from engine.level import ANIMALS, LevelError, keys, load, parse
 from engine.runner import STEP, Controls, Runner
 from engine.solver import solve
-from engine.world import World
+from engine.world import Foe, World
 
 PATTERNS = Path(__file__).resolve().parents[2] / ".claude/skills/design-level/references/patterns.md"
 
@@ -34,6 +34,10 @@ class LevelTest(unittest.TestCase):
         a = parse("name: x\n--- one\n.P.\n###\n--- two\n.b\n..\n.F\n##")
         self.assertEqual((a.width, a.height, a.lines), (5, 4, ["....b", ".....", ".P..F", "#####"]))
         self.assertEqual([a.section(c) for c in (0, 2, 3)], ["one", "one", "two"])
+
+    def test_rock_fills_up_to_the_roof(self):
+        a = parse("name: x\nroof: 1\n--- one\nP..\n###\n--- two\n...\n...\n.F.\n###")
+        self.assertEqual(a.lines, ["######", "###...", "###...", "P...F.", "######"])
 
     def test_mistakes_are_explained(self):
         for rows, words in ((("P..",), "goal"), (("P?F",), "'?'"), (("P1F",), "sign 1"), (("PmF",), "track"), (("PPF",), "exactly one start")):
@@ -125,14 +129,14 @@ class WorldTest(unittest.TestCase):
     def test_animals(self):
         for kind in ANIMALS:
             rows = f"P...{kind}.......F", FLOOR
-            if kind in "ft":                     # they need air below
+            if kind in "ftw":                     # they need air below
                 rows = f"....{kind}", "", "", "P...........F", FLOOR
             world = World(level(*rows))
             world.step(Controls())
             foe = world.foes[0]
             world.runner.put(foe.x, foe.y + 1.0)
             world.runner.vy = -8.0
-            self.assertIn("beat", run(world, 0.5), kind)
+            self.assertIn("hurt" if kind in Foe.SHARP else "beat", run(world, 0.5), kind)
             world = World(level(*rows))
             world.step(Controls())
             world.runner.put(world.foes[0].x - 0.5, max(1, world.foes[0].y))
@@ -141,6 +145,23 @@ class WorldTest(unittest.TestCase):
             world.step(Controls())
             world.runner.put(world.foes[0].x - 1.2, max(1, world.foes[0].y))
             self.assertIn("beat", run(world, 0.3, spin=True), kind)
+
+    def test_the_spider(self):
+        for rows, wanted in ((8, 3), (4, 2)):
+            head = ["#" * 22, "..........w..........."] + ["." * 22] * (rows - 2) + ["P....................F", "#" * 22]
+            world = World(level(*head))
+            for _ in range(200):
+                world.step(Controls(x=1))
+            self.assertEqual(world.hearts, wanted)           # high: one can run through; low: one has to wait
+        world = World(level(*head))
+        world.runner.put(7.5, 1)
+        for _ in range(60):
+            world.step(Controls())
+        self.assertLess(world.foes[0].y, 1.3)
+        for _ in range(200):
+            world.runner.put(1, 1)
+            world.step(Controls())
+        self.assertEqual(world.foes[0].y, world.foes[0].home[1])
 
     def test_the_last_heart(self):
         world = World(level("P.C..^...F", FLOOR))
@@ -167,6 +188,13 @@ class SolverTest(unittest.TestCase):
         report, notes = judge(level(*rows))
         self.assertTrue(report.stuck)
         self.assertTrue(any("no way back" in n.text for n in notes))
+
+    def test_falls_through_crumbling_ground(self):
+        cellar = lambda roof: solve(level("P.........F", f"###{roof}###", "###.....###", "###..G..###", "###########"))
+        self.assertEqual(cellar("=====").missed("G")[0].kind, "G")
+        self.assertEqual(cellar("%%%%%").missed("G"), [])
+        self.assertTrue(cellar("%%%%%").stuck)       # the roof grows back, and there is no way out
+        self.assertFalse(cellar("%%%==").stuck)
 
     def test_uses_rafts_and_vines(self):
         self.assertTrue(solve(level("P......................F", "####..m-----------..####", "####................####")).is_solved)

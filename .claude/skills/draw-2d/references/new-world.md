@@ -1,6 +1,6 @@
 # A new world
 
-A world is a file in `gallery/` with `make_theme() -> Theme` and `DRAWINGS`. `gallery/jungle.py` is the model; the fields are explained in `engine/theme.py`. Afterwards add it to `THEMES` and `DRAWINGS` in `gallery/__init__.py` and its name to `THEMES` in `engine/level.py`.
+A world is a file in `gallery/` with `make_theme() -> Theme` and `DRAWINGS`. `gallery/jungle.py` is the model for the open air, `gallery/cave.py` for a world with a roof, and for taking over pieces of the jungle in other colours (`ledge`, `raft`, `vine`, `crumbling`, `grass_cap` have parameters for them); the fields are explained in `engine/theme.py`. Afterwards add it to `THEMES` and `DRAWINGS` in `gallery/__init__.py` and its name to `THEMES` in `engine/level.py`.
 
 ## Decide the colours first
 
@@ -21,9 +21,9 @@ All are as wide as `WIDE` (1600 units) with `Pen(line=0, wrap=WIDE)`, which make
 | 0.3 to 0.35 | nearer objects | 8 to 10, larger, a little stronger |
 | 0.4 | light: shafts, snow haze, heat | soft, opacity 0.15 to 0.3 |
 | 0.5 | low growth | covers the feet of everything behind |
-| 1.35 | close to the camera, upper edge only | dark, `soft=3.5`, unlit. Never where somebody plays |
+| 1.35 | close to the camera, upper edge only | dark, `soft=3.5`, unlit. Never where somebody plays. `Layer(..., hangs=True)`, or it sinks into the picture when the camera climbs |
 
-The screen is 864 units high; the ground usually covers the lowest 200.
+The screen is 864 units high; the ground usually covers the lowest 200. Levels may climb 10 tiles above the first screen, and the layers sink while they do: whatever should have no upper end, like the pillars of the cave, must be 1230 high. And everything needs a foot that reaches below 0, or it floats.
 
 ## Ground
 

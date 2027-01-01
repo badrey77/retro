@@ -12,12 +12,14 @@ LEGEND = {
     "P": "the monkey starts here", "F": "the goal", "C": "checkpoint",
     "b": "banana", "G": "golden banana (three in every level)", "h": "heart",
     "s": "snake: walks to and fro", "B": "boar: charges when it sees somebody", "f": "bat: flies up and down", "t": "toucan: flies to and fro", "j": "frog: leaps 3 tiles up on the spot, and rests",
+    "w": "spider: hangs below a ceiling and drops on its thread when somebody comes within 4.5 tiles", "k": "crystal snail: slow, and too sharp to jump on; spin at it",
+    "*": "lamp: a shining crystal on the ground, for levels with 'dark:' in the head",
     "m": "moving raft, two tiles wide; its track is drawn with - beside it or : below or above it", "-": "track of a raft", ":": "track of a raft",
     "1": "a sign; its text is in the head as 'sign 1: ...'. Digits 1 to 9"}
 SOLID, LEDGE, CRUMBLE = 1, 2, 3
 TILES = {"#": SOLID, "=": LEDGE, "%": CRUMBLE}
-THEMES = ("jungle",)
-ANIMALS = "sBftj"                 # those letters of the legend that bite
+THEMES = ("jungle", "cave")        # in the order of the game
+ANIMALS = "sBftjwk"                # those letters of the legend that bite
 
 
 class LevelError(ValueError):
@@ -68,6 +70,7 @@ class Level:
     springs: set[tuple[int, int]] = field(default_factory=set)
     signs: dict[str, str] = field(default_factory=dict)
     par: float = 60.0
+    dark: float = 0.0                            # 0 is daylight, 1 is black
     lines: list[str] = field(default_factory=list)          # the whole map, joined
     sections: list[tuple[str, int, int]] = field(default_factory=list)      # name, first column, width
 
@@ -91,7 +94,7 @@ class Level:
 
 def parse(text: str, key: str = "level") -> Level:
     """After the head come one or more sections, each after a line like '--- the first gap'. They are joined from left to right;
-    their last lines are at the same height."""
+    their last lines are at the same height. With 'roof: 2' in the head there is rock above every section, and two rows of it above the highest."""
     head: dict[str, str] = {}
     parts: list[tuple[str, list[str]]] = []
     for line in text.replace("\t", "    ").splitlines():
@@ -112,21 +115,19 @@ def parse(text: str, key: str = "level") -> Level:
     parts = [(name, lines) for name, lines in parts if lines]
     if not parts:
         raise LevelError("there is no map; a section begins with a line of dashes")
-    height = max(len(lines) for _, lines in parts)
+    roof = int(_number(head, "roof", 0))
+    height = max(len(lines) for _, lines in parts) + roof
     rows, sections = [""] * height, []
     for name, lines in parts:
         wide = max(map(len, lines))
         sections.append((name, len(rows[0]), wide))
-        lines = ["." * wide] * (height - len(lines)) + [line.replace(" ", ".").ljust(wide, ".") for line in lines]
+        lines = ["#" * wide if roof else "." * wide] * (height - len(lines)) + [line.replace(" ", ".").ljust(wide, ".") for line in lines]
         rows = [a + b for a, b in zip(rows, lines)]
     width = len(rows[0])
     level = Level(key, head.get("name", key), head.get("theme", "jungle"), width, height, [[0] * height for _ in range(width)], lines=rows, sections=sections)
     if level.theme not in THEMES:
         raise LevelError(f"there is no theme '{level.theme}', only {', '.join(THEMES)}")
-    try:
-        level.par = float(head.get("par", 60))
-    except ValueError:
-        raise LevelError(f"par: {head['par']} is not a number of seconds") from None
+    level.par, level.dark = _number(head, "par", 60), _number(head, "dark", 0)
     level.signs = {name[4:].strip(): value for name, value in head.items() if name.startswith("sign")}
     at = lambda c, r: rows[height - 1 - r][c] if 0 <= c < width and 0 <= r < height else "."
     for r in range(height):
@@ -159,6 +160,13 @@ def parse(text: str, key: str = "level") -> Level:
     return level
 
 
+def _number(head: dict[str, str], name: str, usual: float) -> float:
+    try:
+        return float(head.get(name, usual))
+    except ValueError:
+        raise LevelError(f"{name}: {head[name]} is not a number") from None
+
+
 def _track(at, c: int, r: int) -> Track:
     """The raft begins at m and covers the tile to its right as well."""
     for letter, dx, dy in (("-", 1, 0), ("-", -1, 0), (":", 0, 1), (":", 0, -1)):
@@ -178,4 +186,6 @@ def load(key: str) -> Level:
 
 
 def keys() -> list[str]:
-    return sorted(p.stem for p in FOLDER.glob("*.txt"))
+    """In the order of the game."""
+    place = lambda key: (next((i for i, t in enumerate(THEMES) if key.startswith(t)), len(THEMES)), key)
+    return sorted((p.stem for p in FOLDER.glob("*.txt")), key=place)

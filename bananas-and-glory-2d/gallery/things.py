@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from art import Paint, Pen, blob, box, capsule, circle, drop, ellipse, leaf, moved, ribbon, rounded, smooth, star, turned
+from art import Paint, Pen, blob, box, capsule, circle, drop, ellipse, leaf, moved, ribbon, rounded, shaded, smooth, star, turned
 
 WOOD, YELLOW = Paint((186, 124, 72), grain=(16, 3, 0.25)), (255, 214, 48)
 DARK = (52, 30, 24)
@@ -90,6 +90,17 @@ def sign() -> Pen:
     return p
 
 
+def lamp() -> Pen:
+    """A crystal that shines, in a holder somebody left here."""
+    p = Pen()
+    for x, high, lean, k in ((-11, 34, -9, -0.12), (12, 38, 9, -0.06), (0, 56, 1, 0.05)):
+        p.shape([(x - 7, 4), (x - 8 + lean * 0.6, high * 0.62), (x + lean, high), (x + 8 + lean * 0.6, high * 0.66), (x + 7, 4)], Paint(shaded((96, 226, 240), k), 0.7, glow=0.55))
+        p.shape([(x - 7, 4), (x - 8 + lean * 0.6, high * 0.62), (x + lean, high), (x - 1 + lean * 0.5, high * 0.58), (x - 1, 4)], Paint((214, 255, 252), 0), inside=True, opacity=0.75)
+    p.shape(rounded([(-22, 0), (-19, 13), (19, 13), (22, 0)], 4), Paint((150, 104, 76), grain=(14, 3, 0.25)))
+    p.shape(box(-30, 5, 30, 8.5), (226, 176, 110), inside=True)
+    return p
+
+
 def glow() -> Pen:
     return Pen(lit=False).shape(circle(0, 0, 15), Paint((255, 255, 255), 0), soft=12)
 
@@ -115,6 +126,6 @@ def ring() -> Pen:
     return p.shape(np.concatenate((outer, outer[:1], inner[:1], inner[::-1])), (255, 255, 255), soft=1.0)
 
 
-FOR_ENGINE = {"b": (banana, 2.0), "G": (golden_banana, 2.0), "h": (heart, 2.0), "C": (totem, 2.0), "C+": (lambda: totem(True), 2.0), "F": (goal, 1.75), "o": (spring, 2.0), "sign": (sign, 2.0),
+FOR_ENGINE = {"b": (banana, 2.0), "G": (golden_banana, 2.0), "h": (heart, 2.0), "C": (totem, 2.0), "C+": (lambda: totem(True), 2.0), "F": (goal, 1.75), "o": (spring, 2.0), "*": (lamp, 2.0), "sign": (sign, 2.0),
               "glow": (glow, 2.0), "spark": (spark, 2.0), "dust": (dust, 1.5), "drop": (water_drop, 2.0), "ring": (ring, 2.0)}
-DRAWINGS = {"banana": banana, "golden-banana": golden_banana, "heart": heart, "totem": totem, "totem-lit": lambda: totem(True), "goal": goal, "spring": spring, "sign": sign}
+DRAWINGS = {"banana": banana, "golden-banana": golden_banana, "heart": heart, "totem": totem, "totem-lit": lambda: totem(True), "goal": goal, "spring": spring, "lamp": lamp, "sign": sign}

@@ -101,7 +101,7 @@ class Game:
             s.sprite(things["h"], -w / 2 + 44 + i * 44, h / 2 - 40, 1.0, tint=(1, 1, 1, 1) if i < world.hearts else (0.15, 0.12, 0.2, 0.6))
         s.sprite(things["b"], -w / 2 + 46, h / 2 - 92, 1.0)
         for i, is_taken in enumerate(world.golds):
-            s.sprite(things["G"], w / 2 - 50 - i * 66, h / 2 - 44, 0.9, tint=(1, 1, 1, 1) if is_taken else (0.1, 0.1, 0.16, 0.55))
+            s.sprite(things["G"], w / 2 - 50 - i * 66, h / 2 - 44, 0.9, tint=(1, 1, 1, 1) if is_taken else (0.30, 0.30, 0.42, 0.65))
         self._write(f"{world.bananas} / {len(world.level.of('b'))}", (66, 76), anchor="midleft")
         near = next((t for t in world.level.things if t.kind.isdigit() and abs(t.x - world.runner.x) < 2.5 and abs(t.y - world.runner.y) < 3), None)
         if near:

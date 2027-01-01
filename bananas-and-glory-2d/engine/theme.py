@@ -13,6 +13,7 @@ class Layer:
     sprite: Sprite
     depth: float
     y: float                      # units above the lower edge of the screen, when the camera is at the bottom
+    hangs: bool = False           # always at the same height on the screen, for what hangs into the picture from above
 
 
 @dataclass
@@ -47,8 +48,8 @@ class Theme:
 @dataclass
 class Cast:
     """Everything that is the same in all worlds: rigs for what moves, sprites for the rest."""
-    rigs: dict                    # monkey, s, B, f, t
-    things: dict[str, Sprite]     # b, G, h, C, C+ (reached), F, o, sign, glow, spark, dust, drop, ring
+    rigs: dict                    # monkey, and the letters of the animals
+    things: dict[str, Sprite]     # b, G, h, C, C+ (reached), F, o, *, sign, glow, spark, dust, drop, ring
     extra: list[Sprite] = field(default_factory=list)
 
     @property

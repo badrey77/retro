@@ -15,7 +15,7 @@ You cannot judge a drawing from its numbers. Draw, look, mend, and look again; t
 
 1. Look at a relative of what you need: `gallery/monkey.py` (hero), `gallery/animals.py`, `gallery/things.py` (objects), `gallery/jungle.py` (a world). Copy its structure.
 2. Write the drawing, and register it (see *Where things go*).
-3. `python -m tools.sheet <name>`, then open `pictures/<name>.png` with the Read tool. It shows the drawing large on light and dark, in game size, as a silhouette, and every clip of a figure.
+3. `python -m tools.sheet <name>` (or several names and `--out pictures/page.png` for one page of objects), then open `pictures/<name>.png` with the Read tool. It shows the drawing large on light and dark, in game size, as a silhouette, and every clip of a figure.
 4. Go through *What to look for*. Mend, and repeat.
 5. `python -m tools.level jungle-1 --at 20` shows how the game looks with it, and `python -m unittest` must still pass.
 
@@ -77,7 +77,7 @@ Typical faults: eyes too small; everything in one brown; shapes of 20 points, wh
 
 | What | File | Then |
 |---|---|---|
-| Animal | `gallery/animals.py`, `make_...() -> Rig` | add it to `RIGS` and, with its letter, to `LETTERS` in `gallery/__init__.py`. How it behaves, and its letter on the map, belong to the engine: `LEGEND` and `ANIMALS` in `engine/level.py`, `Foe` in `engine/world.py`, `NAMES` in `engine/critic.py` if it stands on the ground. `make_frog` shows all of it |
+| Animal | `gallery/animals.py`, `make_...() -> Rig` | add it to `RIGS` and, with its letter, to `LETTERS` in `gallery/__init__.py`. How it behaves, and its letter on the map, belong to the engine: `LEGEND` and `ANIMALS` in `engine/level.py`, `Foe` in `engine/world.py`, `NAMES` in `engine/critic.py` if it stands on the ground, and `Foe.SHARP` if nobody may jump on it: such an animal wears thorn violet with red tips, like the snail. `make_frog` shows all of it |
 | Object in every world | `gallery/things.py` | add it to `DRAWINGS`, and to `FOR_ENGINE` if the engine shows it |
 | Plant or stone of one world | that world's file | add it to its `DRAWINGS` and as a `Prop` in `make_theme` |
 | A whole world | a new file | read `references/new-world.md` first |
